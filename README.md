@@ -7,7 +7,7 @@ Desenvolvimento de hardware Ascon-128 v1.2 e migração para Ascon-AEAD128. O co
 - `src/`: RTL sintetizável, topo `ascon`.
 - `src/ascon_aead128.sv`: topo público de cifração Ascon-AEAD128, separado do legado.
 - `sim/`: testbenches e vetores.
-- `syn/`: fluxo Fusion Compiler e restrições.
+- `syn/`: elaboração Fusion Compiler, mapeamento Design Compiler, equivalência formal, potência e restrições.
 - `baselines/ascon-core-v1/`: referência Ascon-128 v1.2.
 
 ## Desenvolvimento
@@ -33,3 +33,5 @@ O complemento da etapa 5 implementa [finalização e tag](docs/notas/etapa-5-fin
 A [integração do topo](docs/notas/integracao-topo-aead128.md) expõe `ascon_aead128` com reset externo ativo alto e valida os mesmos KATs pelas portas públicas. `./sim/run_top.sh` executa o teste e todas as regressões; `TOP_MODULE=ascon_aead128 ./syn/run_fc.sh` seleciona o novo topo. `ascon` mantém v1.2 e permanece o padrão da síntese. As execuções de síntese ficam isoladas por topo e identificador.
 
 A primeira entrega da etapa 6 acrescenta [truncamento de tag](docs/notas/etapa-6-truncamento.md), configurado no init, com prefixos de 4 a 16 bytes e 128 bits como padrão. `./sim/run_stage6_truncation.sh` verifica os comprimentos e preserva todas as regressões. A aplicação mantém o tamanho por chave; nonce masking permanece pendente.
+
+As métricas finais usam o RTL congelado após a etapa 6. O mapeamento com Design Compiler e a SAED32 HVT, a equivalência formal, a simulação da netlist e a estimativa de potência estão no [relatório PPA](results/synthesis/etapa-ppa.md); a latência dos dois núcleos, no [resumo de latência](results/simulation/latencia.md). Nonce masking fica como trabalho futuro.

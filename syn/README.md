@@ -17,8 +17,25 @@ O diretório de logs contém `fusion.log`, `check_design.rpt`, `check_timing.rpt
 
 `script/ascon.sdc` define clock de 100 ns, incerteza de 0,25 ns, latência de 0,35 ns, entrada de 1 ns, saída de 2,958 ns e carga de 0,045 na unidade da biblioteca. Slews de subida: 0,146/0,264 ns; descida: 0,164/0,252 ns. Clock e reset são redes ideais; reset tem caminho falso.
 
+## Mapeamento com Design Compiler
+
+Sem NDM, o mapeamento tecnológico usa o Design Compiler com uma biblioteca `.db` informada por `TARGET_DB`, mantida fora do repositório. Os modelos Verilog das células entram por `CELL_VERILOG`.
+
+```bash
+TOP_MODULE=ascon_aead128 [CLOCK_PERIOD_NS=20] ./syn/run_dc.sh
+TOP_MODULE=ascon_aead128 DC_RUN=<topo>.dc.<id> ./syn/run_fm.sh
+TOP_MODULE=ascon_aead128 DC_REFERENCE_RUN=<topo>.dc.<id> ./syn/run_fmax.sh
+TOP_MODULE=ascon_aead128 DC_RUN=<id> SAIF=<arquivo> SAIF_INSTANCE=<tb>/dut ./syn/run_power.sh
+./syn/run_collect_ppa.sh
+```
+
+- `run_dc.sh` (`script/synthesize_dc.tcl`) aplica o SDC canônico, executa `compile_ultra -no_autoungroup` sem clock gating nem retiming e grava em `syn/log/<topo>.dc.<id>/` os relatórios de área por hierarquia, QoR, timing, restrições, referências e potência sem atividade, além de `status.tsv` e do marcador `[DC] PASS`. `syn/mapped/<id>/` recebe `.ddc`, `.svf` e SDC; `syn/netlist/<id>/`, a netlist Verilog e o SDF.
+- `CLOCK_PERIOD_NS` altera apenas o período do `ascon.sdc` (padrão 100 ns).
+- `run_fm.sh` (`script/formality.tcl`) compara o RTL de `src/includes.sv` com a netlist usando o SVF da execução e exige zero pontos falhos ou não verificados.
+- `run_fmax.sh` faz busca binária do período, com resolução de 0,1 ns, chamando `run_dc.sh` em cada ponto.
+- `run_power.sh` (`script/power_dc.tcl`) lê o `.ddc` e o SAIF de `sim/run_gls_vcs.sh` e registra potência interna, de chaveamento, dinâmica, de fuga e a cobertura da anotação.
+- `run_collect_ppa.sh` chama `tools/collect_ppa.py`, que lê as execuções de referência e gera `results/synthesis/ppa.csv` e as tabelas LaTeX de `results/synthesis/tabelas/`.
+
 ## Estado do desenvolvimento
 
-A elaboração e as checagens dos dois topos foram aprovadas sem erros. Sem NDM, `check_design` registra 8921 avisos no legado e 17543 no AEAD128, principalmente células não mapeadas. `check_timing` registra zero avisos no legado e um TCK-012 no AEAD128 para reset sem input delay, preservando o SDC canônico. O [relatório](../results/synthesis/integracao-topos.md) registra as contagens e os limites.
-
-O mapeamento tecnológico continua pendente por ausência de NDM. Esta entrega verificou o modo de elaboração; não há novas métricas PPA nem validação do ramo de mapeamento com bibliotecas reais.
+A elaboração e as checagens FC dos dois topos continuam aprovadas com o SDC parametrizado. O mapeamento usa a SAED32 HVT `saed32hvt_ss0p75v125c`: a 100 ns, o `ascon` ocupa 13 470,9 µm² e o `ascon_aead128`, 34 898,3 µm², ambos com folga positiva e equivalência formal aprovada. As frequências máximas são 53,48 MHz e 79,37 MHz, com incerteza de cerca de ±0,5 ns no período. O [relatório PPA](../results/synthesis/etapa-ppa.md) registra área, timing, potência, energia e os limites da comparação.

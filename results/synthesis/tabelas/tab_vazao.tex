@@ -1,0 +1,32 @@
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Vazão e eficiência de área}
+  \label{tab:vazao}
+  \begin{tabular}{lrrr}
+    \toprule
+    Métrica & v1.2 & AEAD128 & AEAD128/v1.2 \\
+    \midrule
+    Bloco em regime (bits/ciclos) & 64/8 & 128/13 & --- \\
+    Vazão em regime (bit/ciclo) & 8,00 & 9,85 & 1,23$\times$ \\
+    Vazão média no conjunto, PT (bit/ciclo) & 2,475 & 2,442 & 0,99$\times$ \\
+    Vazão média no conjunto, AD+PT (bit/ciclo) & 4,517 & 4,456 & 0,99$\times$ \\
+    Vazão máxima no conjunto, PT (bit/ciclo) & 4,203 & 4,000 & 0,95$\times$ \\
+    Vazão máxima no conjunto, AD+PT (bit/ciclo) & 5,976 & 6,613 & 1,11$\times$ \\
+    \midrule
+    fmax (MHz) & 53,48 & 79,37 & 1,48$\times$ \\
+    Vazão em regime na fmax (Mbit/s) & 427,8 & 781,4 & 1,83$\times$ \\
+    Vazão média PT na fmax (Mbit/s) & 132,4 & 193,8 & 1,46$\times$ \\
+    Área na fmax (kGE) & 6,11 & 15,54 & 2,54$\times$ \\
+    Eficiência em regime na fmax (Mbit/s/kGE) & 70,02 & 50,27 & 0,72$\times$ \\
+    Eficiência média PT na fmax (Mbit/s/kGE) & 21,67 & 12,47 & 0,58$\times$ \\
+    \midrule
+    Vazão em regime a 10\,MHz (Mbit/s) & 80,00 & 98,46 & 1,23$\times$ \\
+    Vazão média PT a 10\,MHz (Mbit/s) & 24,75 & 24,42 & 0,99$\times$ \\
+    Eficiência em regime a 10\,MHz (Mbit/s/kGE) & 15,093 & 7,170 & 0,48$\times$ \\
+    \bottomrule
+  \end{tabular}
+  % \fonte{Elaborado pelo autor.}  % descomente se a classe (mdt-ufsm/abnTeX2) definir \fonte; não foi possível confirmar
+  \par\smallskip
+  {\footnotesize\raggedright Nota: Vazão em regime = bits por bloco/ciclos por bloco de texto claro (v1.2: 64\,b com $p^6$ em 8 ciclos; AEAD128: 128\,b com $p^8$ em 13 ciclos). Vazão média = soma dos bits/soma dos ciclos totais das 800 operações; máxima = maior razão bits/ciclos entre as operações (PT: v1.2 em AD=1\,B e PT=31\,B; AEAD128 em AD=1\,B e PT=31\,B). Mbit/s = bit/ciclo $\times$ f (MHz); eficiência = Mbit/s/kGE com a área do mesmo cenário (fmax: netlist do período mínimo; 10\,MHz: netlist de 100\,ns). 1\,GE = área da \texttt{NAND2X1\_HVT} = 2,54144\,$\mu$m$^2$; biblioteca SAED32 HVT saed32hvt\_ss0p75v125c (ss, 0,75 V, 125\,$^\circ$C); área de células, sem interconexão.\par}
+\end{table}

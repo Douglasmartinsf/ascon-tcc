@@ -1,0 +1,25 @@
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Latência em ciclos por fase no conjunto comum de 800 operações}
+  \label{tab:latencia}
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    & \multicolumn{3}{c}{v1.2} & \multicolumn{3}{c}{AEAD128} \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+    Fase & mín. & méd. & máx. & mín. & méd. & máx. \\
+    \midrule
+    Inicialização & 13 & 13,00 & 13 & 15 & 15,00 & 15 \\
+    Dados associados & 8 & 21,00 & 40 & 14 & 21,25 & 39 \\
+    Texto claro & 8 & 16,64 & 32 & 2 & 11,28 & 27 \\
+    Finalização & 14 & 14,00 & 14 & 18 & 18,00 & 18 \\
+    \midrule
+    Total & 43 & 64,64 & 99 & 49 & 65,53 & 99 \\
+    Total médio na fmax (ns) & \multicolumn{3}{c}{1\,208,8} & \multicolumn{3}{c}{825,7} \\
+    Total médio a 10\,MHz ($\mu$s) & \multicolumn{3}{c}{6,46} & \multicolumn{3}{c}{6,55} \\
+    \bottomrule
+  \end{tabular}
+  % \fonte{Elaborado pelo autor.}  % descomente se a classe (mdt-ufsm/abnTeX2) definir \fonte; não foi possível confirmar
+  \par\smallskip
+  {\footnotesize\raggedright Nota: Ciclos medidos na simulação RTL (\texttt{latency.44DTS8}), do início aceito até \texttt{end\_tag\_o}, para os 800 pares (AD, PT) sem preenchimento extraídos dos vetores do v1.2 (AD de 1 a 32\,B e PT de 8 a 32\,B; 13\,200\,B de AD e 16\,000\,B de PT no total). O v1.2 recebe blocos de 64\,b já preenchidos pelo \textit{host}; o AEAD128 preenche internamente. Total na fmax = ciclos médios $\times$ período mínimo.\par}
+\end{table}

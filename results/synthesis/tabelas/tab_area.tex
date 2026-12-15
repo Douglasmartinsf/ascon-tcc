@@ -1,0 +1,25 @@
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Área e células após o mapeamento a 100\,ns}
+  \label{tab:area}
+  \begin{tabular}{lrrr}
+    \toprule
+    Métrica & v1.2 & AEAD128 & AEAD128/v1.2 \\
+    \midrule
+    Área total de células ($\mu$m$^2$) & 13\,470,9 & 34\,898,3 & 2,59$\times$ \\
+    Área total (GE) & 5\,300 & 13\,732 & 2,59$\times$ \\
+    Área sequencial ($\mu$m$^2$) & 3\,714,6 & 13\,997,2 & 3,77$\times$ \\
+    Área sequencial (\%) & 27,6 & 40,1 & --- \\
+    Área combinacional ($\mu$m$^2$) & 9\,756,3 & 20\,901,1 & 2,14$\times$ \\
+    \quad dos quais \textit{buffers}/inversores ($\mu$m$^2$) & 2\,011,3 & 3\,343,8 & 1,66$\times$ \\
+    Células (total) & 4\,311 & 10\,005 & 2,32$\times$ \\
+    Células sequenciais (\textit{flip-flops}) & 522 & 1\,967 & 3,77$\times$ \\
+    Células combinacionais & 3\,789 & 8\,038 & 2,12$\times$ \\
+    \quad das quais \textit{buffers}/inversores & 1\,185 & 2\,211 & 1,87$\times$ \\
+    \bottomrule
+  \end{tabular}
+  % \fonte{Elaborado pelo autor.}  % descomente se a classe (mdt-ufsm/abnTeX2) definir \fonte; não foi possível confirmar
+  \par\smallskip
+  {\footnotesize\raggedright Nota: 1\,GE = área da \texttt{NAND2X1\_HVT} = 2,54144\,$\mu$m$^2$; biblioteca SAED32 HVT saed32hvt\_ss0p75v125c (ss, 0,75 V, 125\,$^\circ$C); área de células, sem interconexão. \texttt{compile\_ultra -no\_autoungroup} com período de 100\,ns (execuções \texttt{ascon.dc.NPMyt8} e \texttt{ascon\_aead128.dc.Z6bre3}); área combinacional = total $-$ sequencial.\par}
+\end{table}

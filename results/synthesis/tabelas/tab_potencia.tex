@@ -1,0 +1,36 @@
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Potência a 10\,MHz e energia por operação e por bit}
+  \label{tab:potencia}
+  \begin{tabular}{lrrr}
+    \toprule
+    Métrica & v1.2 & AEAD128 & AEAD128/v1.2 \\
+    \midrule
+    Potência interna ($\mu$W) & 32,53 & 69,00 & 2,12$\times$ \\
+    Potência de chaveamento ($\mu$W) & 7,78 & 6,16 & 0,79$\times$ \\
+    Potência dinâmica ($\mu$W) & 40,31 & 75,16 & 1,86$\times$ \\
+    Potência de fuga ($\mu$W) & 69,91 & 258,47 & 3,70$\times$ \\
+    Potência total ($\mu$W) & 110,22 & 333,63 & 3,03$\times$ \\
+    Fração de fuga (\%) & 63,4 & 77,5 & --- \\
+    \quad rede de relógio, dinâmica ($\mu$W) & 15,52 & 58,48 & 3,77$\times$ \\
+    \midrule
+    Janela da GLS ($\mu$s) & 5\,650,65 & 5\,322,35 & 0,94$\times$ \\
+    Ciclos por operação na janela & 70,63 & 66,53 & 0,94$\times$ \\
+    Energia por operação, total (pJ) & 778,5 & 2\,219,6 & 2,85$\times$ \\
+    Energia por operação, dinâmica (pJ) & 284,7 & 500,0 & 1,76$\times$ \\
+    Energia por bit de PT, total (pJ/bit) & 4,87 & 13,87 & 2,85$\times$ \\
+    Energia por bit de PT, dinâmica (pJ/bit) & 1,78 & 3,13 & 1,76$\times$ \\
+    Energia por bit de AD+PT, total (pJ/bit) & 2,67 & 7,60 & 2,85$\times$ \\
+    \midrule
+    Ciclos médios por operação (RTL) & 64,64 & 65,53 & 1,01$\times$ \\
+    Energia por operação, total (pJ) --- RTL & 712,5 & 2\,186,3 & 3,07$\times$ \\
+    Energia por operação, dinâmica (pJ) --- RTL & 260,6 & 492,5 & 1,89$\times$ \\
+    Energia por bit de PT, total (pJ/bit) --- RTL & 4,45 & 13,66 & 3,07$\times$ \\
+    Energia por bit de AD+PT, total (pJ/bit) --- RTL & 2,44 & 7,49 & 3,07$\times$ \\
+    \bottomrule
+  \end{tabular}
+  % \fonte{Elaborado pelo autor.}  % descomente se a classe (mdt-ufsm/abnTeX2) definir \fonte; não foi possível confirmar
+  \par\smallskip
+  {\footnotesize\raggedright Nota: Potência de \texttt{report\_power} (Design Compiler) nas netlists de 100\,ns, relógio de 100\,ns (10\,MHz), com atividade SAIF da simulação com netlist e SDF; biblioteca SAED32 HVT saed32hvt\_ss0p75v125c (ss, 0,75 V, 125\,$^\circ$C). Energia pela GLS: $E_{op} = P \times T_{janela}/800$ e $E_{bit} = P \times T_{janela}/N_{bits}$, com $N_{bits}$ = 128\,000 (PT) ou 233\,600 (AD+PT). A janela do v1.2 inclui o \textit{reset} que o \textit{testbench} aplica entre vetores (cerca de 5 ciclos por vetor); a do AEAD128 não tem \textit{reset} entre operações. Energia pelo RTL (sem esse acréscimo): $E_{op} = P \times \bar{N}_{ciclos} \times 100$\,ns, com a média de ciclos do RTL. A 10\,MHz, no canto ss/125\,$^\circ$C, a fuga domina; a energia dinâmica por operação praticamente não depende da frequência, enquanto a parcela de fuga escala com o tempo de execução e cai na fmax.\par}
+\end{table}
