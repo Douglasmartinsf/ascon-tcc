@@ -25,17 +25,20 @@ Sem NDM, o mapeamento tecnológico usa o Design Compiler com uma biblioteca `.db
 TOP_MODULE=ascon_aead128 [CLOCK_PERIOD_NS=20] ./syn/run_dc.sh
 TOP_MODULE=ascon_aead128 DC_RUN=<topo>.dc.<id> ./syn/run_fm.sh
 TOP_MODULE=ascon_aead128 DC_REFERENCE_RUN=<topo>.dc.<id> ./syn/run_fmax.sh
-TOP_MODULE=ascon_aead128 DC_RUN=<id> SAIF=<arquivo> SAIF_INSTANCE=<tb>/dut ./syn/run_power.sh
+TOP_MODULE=ascon_aead128 GLS_RUN=gls.<id> ./syn/run_power.sh
 ./syn/run_collect_ppa.sh
+./syn/run_ppa_flow.sh
 ```
 
 - `run_dc.sh` (`script/synthesize_dc.tcl`) aplica o SDC canônico, executa `compile_ultra -no_autoungroup` sem clock gating nem retiming e grava em `syn/log/<topo>.dc.<id>/` os relatórios de área por hierarquia, QoR, timing, restrições, referências e potência sem atividade, além de `status.tsv` e do marcador `[DC] PASS`. `syn/mapped/<id>/` recebe `.ddc`, `.svf` e SDC; `syn/netlist/<id>/`, a netlist Verilog e o SDF.
 - `CLOCK_PERIOD_NS` altera apenas o período do `ascon.sdc` (padrão 100 ns).
 - `run_fm.sh` (`script/formality.tcl`) compara o RTL de `src/includes.sv` com a netlist usando o SVF da execução e exige zero pontos falhos ou não verificados.
-- `run_fmax.sh` faz busca binária do período, com resolução de 0,1 ns, chamando `run_dc.sh` em cada ponto.
-- `run_power.sh` (`script/power_dc.tcl`) lê o `.ddc` e o SAIF de `sim/run_gls_vcs.sh` e registra potência interna, de chaveamento, dinâmica, de fuga e a cobertura da anotação.
-- `run_collect_ppa.sh` chama `tools/collect_ppa.py`, que lê as execuções de referência e gera `results/synthesis/ppa.csv` e as tabelas LaTeX de `results/synthesis/tabelas/`.
+- `run_dc.sh` também registra no `status.tsv` as violações de *max transition* e *max capacitance* que restam após o mapeamento.
+- `run_fmax.sh` amostra períodos chamando `run_dc.sh` em cada ponto: uma síntese sobre-restrita (metade do período estimado) dá o atraso alcançado, e grades de 0,5 ns e depois de 0,1 ns, com `FMAX_JOBS` sínteses em paralelo por rodada (padrão 4), cercam a fronteira. Como o `compile_ultra` não é monotônico no período, o resultado é o menor período medido com WNS ≥ 0 entre todos os pontos sintetizados, e não um mínimo garantido.
+- `run_power.sh` (`script/power_dc.tcl`) recebe a execução da GLS (`GLS_RUN`) e lê do seu `gls.tsv` a execução DC, o SAIF, a instância e o período, conferindo o hash do SAIF. Registra potência interna, de chaveamento, dinâmica, de fuga, a cobertura da anotação, os conflitos de atividade (PWR-19) e os hashes do SAIF, do `.ddc` e da biblioteca.
+- `run_collect_ppa.sh` chama `tools/collect_ppa.py` com os IDs da execução de referência e gera `results/synthesis/ppa.csv` e as tabelas LaTeX de `results/synthesis/tabelas/`. Antes de gravar, o coletor rejeita execuções reprovadas, períodos trocados, bibliotecas diferentes e potência calculada com outro SAIF, instância ou relógio.
+- `run_ppa_flow.sh` reproduz tudo a partir de um checkout: latência, sínteses de 100 e 20 ns, Formality e frequência máxima dos dois topos, GLS, potência e coleta com os IDs novos, registrados em `syn/log/ppa.<id>/runs.tsv`.
 
 ## Estado do desenvolvimento
 
-A elaboração e as checagens FC dos dois topos continuam aprovadas com o SDC parametrizado. O mapeamento usa a SAED32 HVT `saed32hvt_ss0p75v125c`: a 100 ns, o `ascon` ocupa 13 470,9 µm² e o `ascon_aead128`, 34 898,3 µm², ambos com folga positiva e equivalência formal aprovada. As frequências máximas são 53,48 MHz e 79,37 MHz, com incerteza de cerca de ±0,5 ns no período. O [relatório PPA](../results/synthesis/etapa-ppa.md) registra área, timing, potência, energia e os limites da comparação.
+A elaboração e as checagens FC dos dois topos continuam aprovadas com o SDC parametrizado. O mapeamento usa a SAED32 HVT `saed32hvt_ss0p75v125c`: a 100 ns, o `ascon` ocupa 13 470,9 µm² e o `ascon_aead128`, 34 898,3 µm², ambos com folga positiva e equivalência formal aprovada. Pelo critério de setup, os menores períodos medidos que fecham são 17,9 ns (55,87 MHz) e 12,2 ns (81,97 MHz); como o `compile_ultra` não é monotônico, esses são pontos medidos, e não mínimos garantidos. O [relatório PPA](../results/synthesis/etapa-ppa.md) registra área, timing, potência, energia e os limites da comparação.

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Estima a potência de uma netlist DC com a atividade SAIF da simulação com netlist.
-# Uso: TOP_MODULE=<topo> TARGET_DB=<.db> DC_RUN=<topo>.dc.<id> SAIF=<arquivo>
-#      SAIF_INSTANCE=<tb>/<dut> [CLOCK_PERIOD_NS=<ns>] ./syn/run_power.sh
+# Estima a potência de uma netlist DC com a atividade SAIF da simulação com
+# netlist (sim/run_gls_vcs.sh). A execução DC, o SAIF, a instância e o período
+# vêm do gls.tsv da GLS, para que potência e atividade sejam sempre da mesma
+# netlist e do mesmo relógio.
+# Uso: TOP_MODULE=<topo> TARGET_DB=<.db> GLS_RUN=gls.<id> ./syn/run_power.sh
 set -euo pipefail
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,23 +12,32 @@ case "$top_module" in
   ascon|ascon_aead128) ;;
   *) echo "TOP_MODULE must be ascon or ascon_aead128" >&2; exit 2 ;;
 esac
-for name in TARGET_DB SAIF; do
-  if [[ -z "${!name:-}" || ! -r "${!name}" ]]; then
-    echo "$name must name a readable file" >&2
-    exit 2
-  fi
-done
-if [[ -z "${DC_RUN:-}" || -z "${SAIF_INSTANCE:-}" ]]; then
-  echo "DC_RUN and SAIF_INSTANCE must be set" >&2
+if [[ -z "${TARGET_DB:-}" || ! -r "$TARGET_DB" ]]; then
+  echo "TARGET_DB must name a readable file" >&2
   exit 2
 fi
+gls_run="${GLS_RUN:-}"
+gls_dir="$project_dir/sim/work/$gls_run/$top_module"
+if ! [[ "$gls_run" =~ ^gls\.[A-Za-z0-9_]+$ && -r "$gls_dir/gls.tsv" ]]; then
+  echo "GLS_RUN must name a GLS run with $top_module/gls.tsv" >&2
+  exit 2
+fi
+gls_value() { awk -F'\t' -v k="$1" '$1 == k { print $2 }' "$gls_dir/gls.tsv"; }
+dc_run="$(gls_value dc_run)"
+saif="$gls_dir/$(gls_value saif)"
+[[ "$(sha256sum "$saif" | cut -d' ' -f1)" == "$(gls_value saif_sha256)" ]] || {
+  echo "SAIF differs from the hash recorded in gls.tsv" >&2
+  exit 2
+}
 
-absolute() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
 mkdir -p "$project_dir/syn/log"
 log_dir="$(mktemp -d "$project_dir/syn/log/${top_module}.power.XXXXXX")"
 export TOP_MODULE="$top_module"
-export TARGET_DB="$(absolute "$TARGET_DB")"
-export SAIF="$(absolute "$SAIF")"
+export TARGET_DB="$(cd "$(dirname "$TARGET_DB")" && pwd)/$(basename "$TARGET_DB")"
+export DC_RUN="$dc_run"
+export SAIF="$saif"
+export SAIF_INSTANCE="$(gls_value saif_instance)"
+export CLOCK_PERIOD_NS="$(gls_value clock_period_ns)"
 export POWER_RUN="${log_dir##*/}"
 echo "[POWER] Top: $top_module"
 echo "[POWER] Evidence: ${log_dir#"$project_dir/"}"
@@ -38,7 +49,9 @@ grep -Fxq "[POWER] PASS: $top_module" dc.log || {
   exit 1
 }
 
-# Converte os totais do relatório para µW e registra a cobertura da anotação.
+# Converte os totais do relatório para µW e registra a anotação e os
+# conflitos de atividade (PWR-19: o DC usa a maior taxa entre os objetos da
+# mesma net, o que torna a estimativa conservadora).
 python3 - power.rpt saif.rpt >> status.tsv <<'EOF'
 import re
 import sys
@@ -54,9 +67,18 @@ for key, label in (("internal_uw", "Cell Internal Power"),
         sys.exit(f"missing {label}")
     print(f"{key}\t{float(match.group(1)) * scale[match.group(2)]:.6g}")
 saif = open(sys.argv[2]).read()
-match = re.search(r"^\s*Nets\s+(\d+)\s*\(\s*([0-9.]+)%\)\s+\d+\s*\(\s*([0-9.]+)%\)\s+(\d+)",
-                  saif, re.M)
-if match:
-    print(f"nets_annotated_pct\t{match.group(2)}")
+match = re.search(r"^\s*Nets\s+(\d+)\s*\(\s*([0-9.]+)%\)\s+\d+\s*\(\s*([0-9.]+)%\)\s+\d+\s*"
+                  r"\(\s*[0-9.]+%\)\s+(\d+)", saif, re.M)
+if not match:
+    sys.exit("missing SAIF annotation summary")
+print(f"nets_annotated_pct\t{match.group(2)}")
+conflicts = re.search(r"There are (\d+) switching activity information conflicts", saif)
+print(f"saif_conflicts\t{conflicts.group(1) if conflicts else 0}")
 EOF
+{
+  printf 'gls_run\t%s\n' "$gls_run"
+  printf 'saif_sha256\t%s\n' "$(sha256sum "$saif" | cut -d' ' -f1)"
+  printf 'ddc_sha256\t%s\n' "$(sha256sum "$project_dir/syn/mapped/$dc_run/$top_module.ddc" | cut -d' ' -f1)"
+  printf 'library_sha256\t%s\n' "$(sha256sum "$TARGET_DB" | cut -d' ' -f1)"
+} >> status.tsv
 cat status.tsv

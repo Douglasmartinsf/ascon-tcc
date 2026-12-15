@@ -18,16 +18,23 @@ fmax, Formality e potência; sim/work/<ID> para GLS e latência.
 Fórmulas (repetidas nas notas das tabelas):
   GE                     = área de células / área da NAND2X1_HVT (2,54144 µm²)
   área combinacional     = área de células - área sequencial
-  fmax [MHz]             = 1000 / período mínimo atendido [ns]
+  fmax [MHz]             = 1000 / menor período medido com WNS >= 0 [ns]
   vazão em regime        = bits por bloco / ciclos por bloco
                            (v1.2: 64 b / 8 ciclos; AEAD128: 128 b / 13 ciclos)
   vazão média no conjunto= soma dos bits / soma dos ciclos totais das 800 operações
   vazão [Mbit/s]         = vazão [bit/ciclo] x f [MHz]
   eficiência             = vazão [Mbit/s] / área [kGE] (área do mesmo cenário)
-  E_op (GLS)  [pJ]       = P [µW] x janela da GLS [ns] / operações x 1e-3
-  E_bit (GLS) [pJ/bit]   = P [µW] x janela da GLS [ns] / bits x 1e-3
-  E_op (RTL)  [pJ]       = P [µW] x ciclos médios RTL x período [ns] x 1e-3
-  E_bit (RTL) [pJ/bit]   = P [µW] x soma dos ciclos RTL x período [ns] / bits x 1e-3
+  E_op  [pJ]             = P [µW] x janela da GLS [ns] / operações x 1e-3
+  E_bit [pJ/bit]         = P [µW] x janela da GLS [ns] / bits x 1e-3
+  (janela = soma das janelas ativas das operações, da aceitação do init até
+   end_tag_o; é a DURATION do SAIF que gerou P)
+
+Antes de gravar qualquer saída, o coletor valida as execuções e aborta se
+alguma não for aprovada ou não corresponder ao cenário: marcador PASS e
+período esperado de cada síntese, setup atendido, mesma biblioteca (SHA-256)
+em todas as ferramentas, Formality sem pontos falhos/não verificados/
+abortados, GLS sem falhas nem violações de temporização, e potência calculada
+com o mesmo SAIF (hash, instância, duração e período) que a GLS registrou.
 """
 
 import argparse
@@ -50,7 +57,8 @@ LIBRARY = "SAED32 HVT saed32hvt\\_ss0p75v125c (ss, 0,75 V, 125\\,$^\\circ$C)"
 # v1.2: bloco de 64 bits com p^6 (8 ciclos por bloco no contrato legado);
 # AEAD128: bloco de 128 bits com p^8 (13 ciclos por bloco, integracao-topo-aead128.md).
 STEADY = {"ascon": (64, 8), "ascon_aead128": (128, 13)}
-FMAX_UNCERTAINTY_NS = 0.5  # variação observada do compile_ultra entre períodos vizinhos
+MIN_SAIF_ANNOTATION_PCT = 95.0  # cobertura mínima de nets anotadas pelo SAIF
+MAX_WINDOW_DELTA_CYCLES = 2.0  # |ciclos/op da janela GLS - média RTL| aceito
 PHASES = (("init", "Inicialização"), ("ad", "Dados associados"),
           ("pt", "Texto claro"), ("fin", "Finalização"), ("total", "Total"))
 UM2 = "$\\mu$m$^2$"
@@ -288,10 +296,19 @@ def parse_power(run):
     if not match:
         die(f"{rel(run / 'saif.rpt')}: linha Nets ausente")
     read_text(run / "power_hier.rpt")  # registrada como fonte
+    if f"[POWER] PASS: {status.get('top')}" not in read_text(run / "dc.log").splitlines():
+        die(f"{rel(run)}: dc.log sem [POWER] PASS")
+    for key in ("gls_run", "saif_sha256", "saif_instance", "library_sha256",
+                "saif_conflicts"):
+        if not status.get(key):
+            die(f"{rel(run)}: status.tsv sem {key} (gere com syn/run_power.sh atual)")
     out = {k: float(status[k]) for k in ("internal_uw", "switching_uw", "dynamic_uw",
                                          "leakage_uw", "nets_annotated_pct",
                                          "clock_period_ns")}
-    out["dc_run"] = status["dc_run"]
+    for key in ("top", "dc_run", "gls_run", "saif_sha256", "saif_instance",
+                "library_sha256"):
+        out[key] = status[key]
+    out["saif_conflicts"] = int(status["saif_conflicts"])
     out["total_uw"] = out["dynamic_uw"] + out["leakage_uw"]
     out["groups"] = groups
     out["nets_annotated"] = int(match.group(1))
@@ -300,7 +317,15 @@ def parse_power(run):
 
 
 def parse_gls(run, top):
-    """Linhas '[GLS] CHAVE: valor' e '[TB] ...' dos logs do topo."""
+    """gls.tsv do topo e linhas '[GLS] CHAVE: valor' e '[TB] ...' dos logs."""
+    meta = read_kv(run / top / "gls.tsv")
+    for key in ("dc_run", "saif_sha256", "saif_instance", "clock_period_ns",
+                "window_ns", "saif_duration_ns", "operations", "timing_violations"):
+        if not meta.get(key):
+            die(f"GLS {top}: gls.tsv sem {key} (gere com sim/run_gls_vcs.sh atual)")
+    saif = run / top / meta["saif"]
+    if hashlib.sha256(saif.read_bytes()).hexdigest() != meta["saif_sha256"]:
+        die(f"GLS {top}: SAIF difere do hash registrado em gls.tsv")
     files = sorted((run / top).glob("*.log")) + [run / f"gls_{top}.log"]
     values = {}
     for path in files:
@@ -319,7 +344,17 @@ def parse_gls(run, top):
     out = {"window_ns": float(values["GLS_WINDOW_NS"]),
            "window_cycles": float(values.get("GLS_WINDOW_CYCLES", "nan")),
            "operations": int(values["GLS_OPERATIONS"]),
-           "timing_violations": int(values["GLS_TIMING_VIOLATIONS"])}
+           "timing_violations": int(values["GLS_TIMING_VIOLATIONS"]),
+           "dc_run": meta["dc_run"], "saif_sha256": meta["saif_sha256"],
+           "saif_instance": meta["saif_instance"],
+           "clock_period_ns": float(meta["clock_period_ns"]),
+           "saif_duration_ns": float(meta["saif_duration_ns"])}
+    if abs(out["window_ns"] - float(meta["window_ns"])) > 0.01 or \
+            abs(out["window_ns"] - out["saif_duration_ns"]) > 0.01:
+        die(f"GLS {top}: janela do log, gls.tsv e DURATION do SAIF divergem")
+    if out["operations"] != int(meta["operations"]) or \
+            out["timing_violations"] != int(meta["timing_violations"]):
+        die(f"GLS {top}: gls.tsv diverge do log")
     if "TB_TESTS_PASSED" in values:  # testbench dos 800 vetores v1.2
         out["passed"] = int(values["TB_TESTS_PASSED"])
         out["failed"] = int(values["TB_TESTS_FAILED"])
@@ -377,11 +412,38 @@ def blocks_for(top, hier, ff_by_design, cell_area, seq_cells):
     return rows
 
 
-def dc_scenario(run_id, top):
+def parse_drc(path):
+    """Violações de max_transition/max_capacitance que restam em constraints.rpt."""
+    out = {rule: [0, 0.0] for rule in ("max_transition", "max_capacitance")}
+    section = None
+    for line in read_text(path).splitlines():
+        header = re.match(r"^   ([a-z_]+)$", line)
+        if header:
+            section = header.group(1)
+        elif section in out and "(VIOLATED)" in line and "PIN :" not in line:
+            slack = float(line.split()[-2])
+            count, worst = out[section]
+            out[section] = [count + 1, slack if count == 0 else min(worst, slack)]
+    return {f"{rule}_{k}": v for rule, (n, w) in out.items()
+            for k, v in (("violations", n), ("worst_slack", w))}
+
+
+def dc_scenario(run_id, top, period_ns=None):
     run = run_dir("syn/log", run_id)
     status = read_kv(run / "status.tsv")
     if status.get("top") != top:
         die(f"{run_id}: topo {status.get('top')} difere de {top}")
+    if status.get("tool") != "dc" or status.get("mode") != "mapped":
+        die(f"{run_id}: não é uma síntese DC mapeada")
+    if f"[DC] PASS: {top}" not in read_text(run / "dc.log").splitlines():
+        die(f"{run_id}: dc.log sem [DC] PASS: {top}")
+    if not status.get("library_sha256"):
+        die(f"{run_id}: status.tsv sem library_sha256")
+    period = round(float(status["clock_period_ns"]), 4)
+    if period_ns is not None and abs(period - period_ns) > 1e-6:
+        die(f"{run_id}: período {period:g} ns, esperado {period_ns:g} ns")
+    if float(status["wns_ns"]) < 0:
+        die(f"{run_id}: setup violado (WNS {status['wns_ns']} ns)")
     summary, hier = parse_area(run / "area.rpt")
     if abs(summary["cell_area"] - float(status["cell_area"])) > 0.01:
         die(f"{run_id}: area.rpt e status.tsv divergem na área total")
@@ -401,6 +463,8 @@ def dc_scenario(run_id, top):
         "bufinv_area": summary["bufinv_area"],
         "net_area": summary["net_area"],
         "timing": timing, "qor": qor, "hier": hier, "ff": ff,
+        "library_sha256": status["library_sha256"],
+        "drc": parse_drc(run / "constraints.rpt"),
     }
     if abs(timing["slack"] - out["wns_ns"]) > 0.01:
         die(f"{run_id}: slack do timing.rpt difere do WNS do status.tsv")
@@ -539,38 +603,105 @@ def main():
     data = {}
     for top in TOPS:
         d = {"lat": latency_stats(lat_rows, top)}
-        d["dc_100ns"] = dc_scenario(dc100[top], top)
-        d["dc_20ns"] = dc_scenario(dc20[top], top)
+        d["dc_100ns"] = dc_scenario(dc100[top], top, 100.0)
+        d["dc_20ns"] = dc_scenario(dc20[top], top, 20.0)
+        library = d["dc_100ns"]["library_sha256"]
+
+        # Frequência máxima: menor período MEDIDO com WNS >= 0 entre todos os
+        # pontos da busca (o compile_ultra não é monotônico no período).
         frun = run_dir("syn/log", fmax_ids[top])
         fstat = read_kv(frun / "status.tsv")
+        if f"[FMAX] PASS: {top}" not in read_text(frun / "fmax.log").splitlines():
+            die(f"{fmax_ids[top]}: fmax.log sem [FMAX] PASS")
         fpoints = read_table(frun / "fmax.tsv")
-        d["fmax"] = dc_scenario(fstat["dc_run"], top)
+        for point in fpoints:
+            met = float(point["wns_ns"]) >= 0
+            if point["result"] != ("met" if met else "violated"):
+                die(f"{fmax_ids[top]}: resultado incoerente em {point['period_ns']} ns")
+        met_points = [p for p in fpoints if p["result"] == "met"]
+        if not met_points:
+            die(f"{fmax_ids[top]}: nenhum ponto atende setup")
+        best = min(met_points, key=lambda p: float(p["period_ns"]))
+        if best["dc_run"] != fstat["dc_run"] or \
+                abs(float(best["period_ns"]) - float(fstat["min_period_ns"])) > 1e-6:
+            die(f"{fmax_ids[top]}: status.tsv não aponta o menor período medido que "
+                f"atende setup ({best['period_ns']} ns, {best['dc_run']})")
+        d["fmax"] = dc_scenario(best["dc_run"], top, float(best["period_ns"]))
         f = d["fmax"]
-        if abs(f["period_ns"] - float(fstat["min_period_ns"])) > 1e-6 or \
-                abs(f["cell_area"] - float(fstat["cell_area"])) > 0.01:
-            die(f"{fmax_ids[top]}: status.tsv difere do DC_RUN {fstat['dc_run']}")
-        viol = [p for p in fpoints if abs(float(p["period_ns"]) -
-                                          float(fstat["violated_period_ns"])) < 1e-6]
-        f["violated_period_ns"] = float(fstat["violated_period_ns"])
-        f["violated_wns_ns"] = float(viol[0]["wns_ns"]) if viol else float("nan")
-        f["fmax_mhz_status"] = float(fstat["fmax_mhz"])
+        if abs(f["cell_area"] - float(best["cell_area"])) > 0.01:
+            die(f"{fmax_ids[top]}: fmax.tsv difere do DC_RUN {best['dc_run']}")
+        below = [p for p in fpoints if p["result"] == "violated" and
+                 float(p["period_ns"]) < f["period_ns"]]
+        neighbor = max(below, key=lambda p: float(p["period_ns"])) if below else None
+        f["violated_period_ns"] = float(neighbor["period_ns"]) if neighbor else float("nan")
+        f["violated_wns_ns"] = float(neighbor["wns_ns"]) if neighbor else float("nan")
         f["resolution_ns"] = float(fstat["resolution_ns"])
-        f["violated_above_min"] = int(fstat.get("violated_points_above_min", "0"))
+        f["points"] = len(fpoints)
+        f["violated_above_min"] = sum(1 for p in fpoints if p["result"] == "violated" and
+                                      float(p["period_ns"]) > f["period_ns"])
         d["fmax_points"] = fpoints
-        d["fm"] = read_kv(run_dir("syn/log", fm_ids[top]) / "status.tsv")
-        if d["fm"]["dc_run"] != dc100[top]:
-            die(f"{fm_ids[top]}: Formality usou {d['fm']['dc_run']}, não {dc100[top]}")
-        d["power"] = parse_power(run_dir("syn/log", power_ids[top]))
-        if d["power"]["dc_run"] != dc100[top]:
-            die(f"{power_ids[top]}: potência usou {d['power']['dc_run']}")
+
+        frun_fm = run_dir("syn/log", fm_ids[top])
+        d["fm"] = read_kv(frun_fm / "status.tsv")
+        fm = d["fm"]
+        if fm.get("top") != top or fm.get("dc_run") != dc100[top]:
+            die(f"{fm_ids[top]}: Formality usou {fm.get('dc_run')}, não {dc100[top]}")
+        if fm.get("verify") != "succeeded" or any(
+                fm.get(k) != "0" for k in ("failing_points", "unverified_points",
+                                           "aborted_points")):
+            die(f"{fm_ids[top]}: Formality não aprovado (verify={fm.get('verify')}, "
+                f"falhos={fm.get('failing_points')}, "
+                f"não verificados={fm.get('unverified_points')}, "
+                f"abortados={fm.get('aborted_points')})")
+        if f"[FM] PASS: {top}" not in read_text(frun_fm / "fm.log").splitlines():
+            die(f"{fm_ids[top]}: fm.log sem [FM] PASS")
+
         d["gls"] = parse_gls(gls_run, top)
-        if d["gls"]["operations"] != len(lat_rows):
-            die(f"GLS {top}: {d['gls']['operations']} operações, "
-                f"latency.csv tem {len(lat_rows)}")
+        gls = d["gls"]
+        if gls["dc_run"] != dc100[top]:
+            die(f"GLS {top}: simulou {gls['dc_run']}, esperado {dc100[top]}")
+        if abs(gls["clock_period_ns"] - d["dc_100ns"]["period_ns"]) > 1e-6:
+            die(f"GLS {top}: relógio de {gls['clock_period_ns']:g} ns na simulação, "
+                f"netlist mapeada a {d['dc_100ns']['period_ns']:g} ns")
+        if gls["operations"] != len(lat_rows) or gls["passed"] != gls["operations"] or \
+                gls["failed"] != 0 or gls["timing_violations"] != 0:
+            die(f"GLS {top}: {gls['passed']}/{gls['operations']} aprovadas, "
+                f"{gls['failed']} falhas, {gls['timing_violations']} violações de "
+                f"temporização (esperado {len(lat_rows)}/{len(lat_rows)}, 0, 0)")
+        window_cycles = gls["window_ns"] / gls["clock_period_ns"] / gls["operations"]
+        if abs(window_cycles - d["lat"]["total"][1]) > MAX_WINDOW_DELTA_CYCLES:
+            die(f"GLS {top}: janela de {window_cycles:.2f} ciclos/op, RTL mede "
+                f"{d['lat']['total'][1]:.2f}; as janelas não são equivalentes")
+
+        d["power"] = parse_power(run_dir("syn/log", power_ids[top]))
+        pw = d["power"]
+        mismatch = [k for k, ok in (
+            ("topo", pw["top"] == top),
+            ("DC_RUN", pw["dc_run"] == dc100[top]),
+            ("execução GLS", pw["gls_run"] == args.gls),
+            ("hash do SAIF", pw["saif_sha256"] == gls["saif_sha256"]),
+            ("instância do SAIF", pw["saif_instance"] == gls["saif_instance"]),
+            ("período", abs(pw["clock_period_ns"] - gls["clock_period_ns"]) < 1e-6))
+            if not ok]
+        if mismatch:
+            die(f"{power_ids[top]}: potência não corresponde à GLS/netlist "
+                f"({', '.join(mismatch)})")
+        if pw["nets_annotated_pct"] < MIN_SAIF_ANNOTATION_PCT:
+            die(f"{power_ids[top]}: só {pw['nets_annotated_pct']} % das nets anotadas")
+
+        for label, digest in (("DC 20 ns", d["dc_20ns"]["library_sha256"]),
+                              ("DC fmax", f["library_sha256"]),
+                              ("Formality", fm.get("library_sha256")),
+                              ("potência", pw["library_sha256"])):
+            if digest != library:
+                die(f"{top}: biblioteca de {label} difere da síntese de 100 ns")
         base = d["dc_100ns"]
         d["blocks"] = blocks_for(top, base["hier"], base["ff"], base["cell_area"],
                                  base["seq_cells"])
         data[top] = d
+    if data["ascon"]["dc_100ns"]["library_sha256"] != \
+            data["ascon_aead128"]["dc_100ns"]["library_sha256"]:
+        die("os dois topos foram mapeados com bibliotecas diferentes")
     gls_inputs = read_kv(gls_run / "inputs.tsv")
     for top, key in (("ascon", "dc_run_ascon"), ("ascon_aead128", "dc_run_aead128")):
         if gls_inputs.get(key) != dc100[top]:
@@ -597,7 +728,6 @@ def main():
             s["eff_steady"] = s["thr_steady"] / (s["area_ge"] / 1000)
             s["eff_mean_pt"] = s["thr_mean_pt"] / (s["area_ge"] / 1000)
             s["lat_mean_ns"] = lat["total"][1] * s["period_ns"]
-        t_ns = pw["clock_period_ns"]
         n_ops = gls["operations"]
         e = {}
         for kind, p in (("total", pw["total_uw"]), ("dyn", pw["dynamic_uw"]),
@@ -605,11 +735,7 @@ def main():
             e[f"gls_op_{kind}"] = p * gls["window_ns"] / n_ops * 1e-3
             e[f"gls_bit_pt_{kind}"] = p * gls["window_ns"] / lat["pt_bits"] * 1e-3
             e[f"gls_bit_adpt_{kind}"] = p * gls["window_ns"] / lat["adpt_bits"] * 1e-3
-            rtl_ns = lat["total"][3] * t_ns
-            e[f"rtl_op_{kind}"] = p * lat["total"][1] * t_ns * 1e-3
-            e[f"rtl_bit_pt_{kind}"] = p * rtl_ns / lat["pt_bits"] * 1e-3
-            e[f"rtl_bit_adpt_{kind}"] = p * rtl_ns / lat["adpt_bits"] * 1e-3
-        e["gls_cycles_per_op"] = gls["window_ns"] / t_ns / n_ops
+        e["gls_cycles_per_op"] = gls["window_ns"] / gls["clock_period_ns"] / n_ops
         d["energy"] = e
 
     # --- ppa.csv -------------------------------------------------------------
@@ -620,7 +746,10 @@ def main():
         "net_interconnect_area_wlm_um2", "leaf_cells", "sequential_cells",
         "combinational_cells", "bufinv_cells", "area_vs_100ns_pct",
         "crit_startpoint", "crit_endpoint", "crit_arrival_ns", "crit_logic_levels",
-        "fmax_resolution_ns", "fmax_violated_period_ns", "fmax_violated_wns_ns",
+        "max_transition_violations", "max_transition_worst_slack_ns",
+        "max_capacitance_violations", "max_capacitance_worst_slack_ns",
+        "library_sha256", "fmax_criterion", "fmax_points", "fmax_resolution_ns",
+        "fmax_violated_period_ns", "fmax_violated_wns_ns", "fmax_violated_above_min",
         "latency_min_cycles", "latency_mean_cycles", "latency_max_cycles",
         "latency_mean_ns", "steady_bits_per_cycle", "mean_pt_bits_per_cycle",
         "mean_adpt_bits_per_cycle", "max_pt_bits_per_cycle", "max_adpt_bits_per_cycle",
@@ -630,13 +759,12 @@ def main():
         "power_clock_mhz", "power_internal_uw", "power_switching_uw", "power_dynamic_uw",
         "power_leakage_uw", "power_total_uw", "power_leakage_pct",
         "power_clock_network_uw", "power_register_uw", "power_combinational_uw",
-        "saif_nets_annotated_pct", "saif_nets_total", "gls_window_ns", "gls_operations",
+        "saif_nets_annotated_pct", "saif_nets_total", "saif_conflicts", "saif_sha256",
+        "gls_window_ns", "gls_operations",
         "gls_cycles_per_op", "gls_passed", "gls_failed", "gls_timing_violations",
         "energy_op_gls_total_pj", "energy_op_gls_dynamic_pj", "energy_op_gls_leakage_pj",
         "energy_bit_pt_gls_total_pj", "energy_bit_pt_gls_dynamic_pj",
         "energy_bit_adpt_gls_total_pj", "energy_bit_adpt_gls_dynamic_pj",
-        "energy_op_rtl_total_pj", "energy_op_rtl_dynamic_pj", "energy_op_rtl_leakage_pj",
-        "energy_bit_pt_rtl_total_pj", "energy_bit_adpt_rtl_total_pj",
         "fm_passing_points", "fm_failing_points", "fm_unverified_points",
         "fm_aborted_points",
     ]
@@ -665,6 +793,12 @@ def main():
                 "crit_endpoint": s["timing"]["end"],
                 "crit_arrival_ns": f"{s['timing']['arrival']:.2f}",
                 "crit_logic_levels": f"{s['qor']['levels']:g}",
+                "max_transition_violations": s["drc"]["max_transition_violations"],
+                "max_transition_worst_slack_ns": f"{s['drc']['max_transition_worst_slack']:g}",
+                "max_capacitance_violations": s["drc"]["max_capacitance_violations"],
+                "max_capacitance_worst_slack_ns":
+                    f"{s['drc']['max_capacitance_worst_slack']:g}",
+                "library_sha256": s["library_sha256"],
                 "latency_min_cycles": lat["total"][0],
                 "latency_mean_cycles": f"{lat['total'][1]:.4f}",
                 "latency_max_cycles": lat["total"][2],
@@ -683,9 +817,12 @@ def main():
             }
             if scen == "fmax":
                 row.update({
+                    "fmax_criterion": "menor período medido com WNS >= 0",
+                    "fmax_points": s["points"],
                     "fmax_resolution_ns": f"{s['resolution_ns']:g}",
                     "fmax_violated_period_ns": f"{s['violated_period_ns']:g}",
-                    "fmax_violated_wns_ns": f"{s['violated_wns_ns']:.6g}"})
+                    "fmax_violated_wns_ns": f"{s['violated_wns_ns']:.6g}",
+                    "fmax_violated_above_min": s["violated_above_min"]})
             if scen == "dc_100ns":
                 pw, gls, e, fm = d["power"], d["gls"], d["energy"], d["fm"]
                 row.update({
@@ -701,6 +838,8 @@ def main():
                     "power_combinational_uw": f"{pw['groups']['combinational']:.4f}",
                     "saif_nets_annotated_pct": f"{pw['nets_annotated_pct']:.2f}",
                     "saif_nets_total": pw["nets_total"],
+                    "saif_conflicts": pw["saif_conflicts"],
+                    "saif_sha256": pw["saif_sha256"],
                     "gls_window_ns": f"{gls['window_ns']:.3f}",
                     "gls_operations": gls["operations"],
                     "gls_cycles_per_op": f"{e['gls_cycles_per_op']:.4f}",
@@ -713,11 +852,6 @@ def main():
                     "energy_bit_pt_gls_dynamic_pj": f"{e['gls_bit_pt_dyn']:.4f}",
                     "energy_bit_adpt_gls_total_pj": f"{e['gls_bit_adpt_total']:.4f}",
                     "energy_bit_adpt_gls_dynamic_pj": f"{e['gls_bit_adpt_dyn']:.4f}",
-                    "energy_op_rtl_total_pj": f"{e['rtl_op_total']:.3f}",
-                    "energy_op_rtl_dynamic_pj": f"{e['rtl_op_dyn']:.3f}",
-                    "energy_op_rtl_leakage_pj": f"{e['rtl_op_leak']:.3f}",
-                    "energy_bit_pt_rtl_total_pj": f"{e['rtl_bit_pt_total']:.4f}",
-                    "energy_bit_adpt_rtl_total_pj": f"{e['rtl_bit_adpt_total']:.4f}",
                     "fm_passing_points": fm["passing_points"],
                     "fm_failing_points": fm["failing_points"],
                     "fm_unverified_points": fm["unverified_points"],
@@ -851,46 +985,62 @@ def main():
         return f"{num(s['cell_area'], 1)} ({num(s['area_vs_100_pct'], 1, sign=True)}\\,\\%)"
 
     pcol = "\\multicolumn{1}{p{4.1cm}}{\\footnotesize "
+
+    def drc(s_, rule):
+        n = s_["drc"][f"{rule}_violations"]
+        return "0" if n == 0 else f"{n} ({num(s_['drc'][f'{rule}_worst_slack'], 2, sign=True)})"
+
     body = [
-        ["Período mínimo atendido (ns)", num(fa["period_ns"], 1), num(fb["period_ns"], 1)],
-        ["Frequência máxima (MHz)", num(fa["freq_mhz"], 2), num(fb["freq_mhz"], 2)],
-        ["WNS no período mínimo (ns)", num(fa["wns_ns"], 4), num(fb["wns_ns"], 4)],
-        ["Período vizinho violado (ns)", num(fa["violated_period_ns"], 1),
-         num(fb["violated_period_ns"], 1)],
-        ["\\quad WNS no período violado (ns)", num(fa["violated_wns_ns"], 4),
+        ["Menor período medido com WNS $\\geq 0$ (ns)", num(fa["period_ns"], 1),
+         num(fb["period_ns"], 1)],
+        ["Frequência nesse ponto (MHz)", num(fa["freq_mhz"], 2), num(fb["freq_mhz"], 2)],
+        ["WNS nesse ponto (ns)", num(fa["wns_ns"], 4), num(fb["wns_ns"], 4)],
+        ["Maior período medido abaixo dele com WNS $< 0$ (ns)",
+         num(fa["violated_period_ns"], 1), num(fb["violated_period_ns"], 1)],
+        ["\\quad WNS nesse período (ns)", num(fa["violated_wns_ns"], 4),
          num(fb["violated_wns_ns"], 4)],
+        ["Pontos sintetizados na busca", str(fa["points"]), str(fb["points"])],
+        ["\\quad violados acima do ponto escolhido", str(fa["violated_above_min"]),
+         str(fb["violated_above_min"])],
         ["Níveis lógicos do caminho crítico", num(fa["qor"]["levels"], 0),
          num(fb["qor"]["levels"], 0)],
         ["Início do caminho crítico", pcol + tt(fa["timing"]["start"]) + "}",
          pcol + tt(fb["timing"]["start"]) + "}"],
         ["Fim do caminho crítico", pcol + tt(fa["timing"]["end"]) + "}",
          pcol + tt(fb["timing"]["end"]) + "}"],
+        ["\\textit{Max transition} violada no ponto (nets; pior folga, ns)",
+         drc(fa, "max_transition"), drc(fb, "max_transition")],
+        ["\\textit{Max capacitance} violada no ponto (nets; pior folga, fF)",
+         drc(fa, "max_capacitance"), drc(fb, "max_capacitance")],
         "\\midrule",
         ["Chegada no caminho crítico a 100\\,ns (ns)", num(a1["timing"]["arrival"], 2),
          num(b1["timing"]["arrival"], 2)],
         ["WNS a 100\\,ns (ns)", num(a1["wns_ns"], 2), num(b1["wns_ns"], 2)],
+        ["\\textit{Max transition} violada a 100\\,ns (nets; pior folga, ns)",
+         drc(a1, "max_transition"), drc(b1, "max_transition")],
         ["WNS a 20\\,ns (ns)", num(A["dc_20ns"]["wns_ns"], 4),
          num(B["dc_20ns"]["wns_ns"], 4)],
         "\\midrule",
         [f"Área a 100\\,ns ({UM2})", num(a1["cell_area"], 1), num(b1["cell_area"], 1)],
         [f"Área a 20\\,ns ({UM2})", area_delta(A["dc_20ns"]), area_delta(B["dc_20ns"])],
-        [f"Área na fmax ({UM2})", area_delta(fa), area_delta(fb)],
-        ["Área na fmax (kGE)", num(fa["area_ge"] / 1000, 2), num(fb["area_ge"] / 1000, 2)],
+        [f"Área no melhor ponto ({UM2})", area_delta(fa), area_delta(fb)],
+        ["Área no melhor ponto (kGE)", num(fa["area_ge"] / 1000, 2),
+         num(fb["area_ge"] / 1000, 2)],
     ]
-    lo = {t: 1000 / (data[t]["fmax"]["period_ns"] + FMAX_UNCERTAINTY_NS) for t in TOPS}
-    hi = {t: 1000 / (data[t]["fmax"]["period_ns"] - FMAX_UNCERTAINTY_NS) for t in TOPS}
     (tab_dir / "tab_timing.tex").write_text(table(
         "tab:timing", "Desempenho temporal e custo de área com a frequência",
         "lrr", ["Métrica & v1.2 & AEAD128 \\\\"], body,
-        [f"Busca binária do período com resolução de {num(fa['resolution_ns'], 1)}\\,ns "
-         "e WNS $\\geq 0$; fmax = 1000/período mínimo. O \\texttt{compile\\_ultra} "
-         "reotimiza a lógica a cada período e o resultado varia cerca de "
-         f"$\\pm${num(FMAX_UNCERTAINTY_NS, 1)}\\,ns entre execuções vizinhas, o que "
-         f"corresponde a fmax entre {num(lo['ascon'], 1)} e {num(hi['ascon'], 1)}\\,MHz "
-         f"(v1.2) e entre {num(lo['ascon_aead128'], 1)} e "
-         f"{num(hi['ascon_aead128'], 1)}\\,MHz (AEAD128). Variação de área entre "
-         "parênteses relativa a 100\\,ns. Restrições de E/S idênticas (SDC canônico); "
-         f"incerteza de relógio de 0,25\\,ns. {ge_note}"]))
+        ["Critério: setup (WNS $\\geq 0$) na síntese lógica. A busca (estimativa por "
+         "sobre-restrição seguida de grades paralelas de 0,5 e "
+         f"{num(fa['resolution_ns'], 1)}\\,ns perto da fronteira) escolhe onde sintetizar; o "
+         "valor publicado é o menor período medido que atende setup entre todos os "
+         "pontos, e não um mínimo garantido: o \\texttt{compile\\_ultra} reotimiza a "
+         "lógica a cada período e não é monotônico, de modo que períodos menores não "
+         "amostrados podem fechar. Frequência = 1000/período. As violações de "
+         "\\textit{max transition} e \\textit{max capacitance} são regras de projeto "
+         "não corrigidas pelo mapeamento e não entram no critério. Variação de área entre parênteses "
+         "relativa a 100\\,ns. Restrições de E/S idênticas (SDC canônico); incerteza "
+         f"de relógio de 0,25\\,ns. {ge_note}"]))
 
     # latência por fase
     body = []
@@ -922,7 +1072,7 @@ def main():
          f"{num(lat_a['adpt_bits'] / 8 - lat_a['pt_bits'] / 8, 0)}\\,B de AD e "
          f"{num(lat_a['pt_bits'] / 8, 0)}\\,B de PT no total). O v1.2 recebe blocos de "
          "64\\,b já preenchidos pelo \\textit{host}; o AEAD128 preenche internamente. "
-         "Total na fmax = ciclos médios $\\times$ período mínimo."]))
+         "Total na fmax = ciclos médios $\\times$ menor período medido que atende setup."]))
 
     # vazão
     def row_v(label, fa_, fb_, nd=2, rnd=True):
@@ -967,7 +1117,7 @@ def main():
          f"AD={lat_a['max_pt_at'][0]}\\,B e PT={lat_a['max_pt_at'][1]}\\,B; AEAD128 em "
          f"AD={lb['max_pt_at'][0]}\\,B e PT={lb['max_pt_at'][1]}\\,B). "
          "Mbit/s = bit/ciclo $\\times$ f (MHz); eficiência = Mbit/s/kGE com a área do "
-         "mesmo cenário (fmax: netlist do período mínimo; 10\\,MHz: netlist de "
+         "mesmo cenário (fmax: netlist do menor período medido que atende setup; 10\\,MHz: netlist de "
          f"100\\,ns). {ge_note}"]))
 
     # potência e energia
@@ -983,47 +1133,43 @@ def main():
               100 * pb["leakage_uw"] / pb["total_uw"], 1, False),
         row_v("\\quad rede de relógio, dinâmica ($\\mu$W)",
               pa["groups"]["clock_network"], pb["groups"]["clock_network"]),
+        row_v("Conflitos de atividade no SAIF (PWR-19)", pa["saif_conflicts"],
+              pb["saif_conflicts"], 0),
         "\\midrule",
-        row_v("Janela da GLS ($\\mu$s)", A["gls"]["window_ns"] / 1000,
+        row_v("Soma das janelas ativas na GLS ($\\mu$s)", A["gls"]["window_ns"] / 1000,
               B["gls"]["window_ns"] / 1000),
-        row_v("Ciclos por operação na janela", ea["gls_cycles_per_op"],
+        row_v("Ciclos por operação nas janelas", ea["gls_cycles_per_op"],
               eb["gls_cycles_per_op"]),
+        row_v("Ciclos médios por operação (RTL)", A["lat"]["total"][1],
+              B["lat"]["total"][1]),
         row_v("Energia por operação, total (pJ)", ea["gls_op_total"], eb["gls_op_total"], 1),
         row_v("Energia por operação, dinâmica (pJ)", ea["gls_op_dyn"], eb["gls_op_dyn"], 1),
+        row_v("Energia por operação, fuga (pJ)", ea["gls_op_leak"], eb["gls_op_leak"], 1),
         row_v("Energia por bit de PT, total (pJ/bit)", ea["gls_bit_pt_total"],
               eb["gls_bit_pt_total"]),
         row_v("Energia por bit de PT, dinâmica (pJ/bit)", ea["gls_bit_pt_dyn"],
               eb["gls_bit_pt_dyn"]),
         row_v("Energia por bit de AD+PT, total (pJ/bit)", ea["gls_bit_adpt_total"],
               eb["gls_bit_adpt_total"]),
-        "\\midrule",
-        row_v("Ciclos médios por operação (RTL)", A["lat"]["total"][1],
-              B["lat"]["total"][1]),
-        row_v("Energia por operação, total (pJ) --- RTL", ea["rtl_op_total"],
-              eb["rtl_op_total"], 1),
-        row_v("Energia por operação, dinâmica (pJ) --- RTL", ea["rtl_op_dyn"],
-              eb["rtl_op_dyn"], 1),
-        row_v("Energia por bit de PT, total (pJ/bit) --- RTL", ea["rtl_bit_pt_total"],
-              eb["rtl_bit_pt_total"]),
-        row_v("Energia por bit de AD+PT, total (pJ/bit) --- RTL", ea["rtl_bit_adpt_total"],
-              eb["rtl_bit_adpt_total"]),
     ]
     (tab_dir / "tab_potencia.tex").write_text(table(
         "tab:potencia", "Potência a 10\\,MHz e energia por operação e por bit",
         "lrrr", ["Métrica & v1.2 & AEAD128 & AEAD128/v1.2 \\\\"], body,
         ["Potência de \\texttt{report\\_power} (Design Compiler) nas netlists de 100\\,ns, "
-         "relógio de 100\\,ns (10\\,MHz), com atividade SAIF da simulação com netlist e "
-         f"SDF; biblioteca {LIBRARY}. Energia pela GLS: $E_{{op}} = P \\times "
-         "T_{janela}/800$ e $E_{bit} = P \\times T_{janela}/N_{bits}$, com "
+         "relógio de 100\\,ns (10\\,MHz), com a atividade SAIF da simulação dessas "
+         f"netlists com SDF; biblioteca {LIBRARY}. O SAIF cobre só as janelas ativas de "
+         "cada operação, da borda que aceita a inicialização até \\texttt{end\\_tag\\_o}; "
+         "a contagem fica suspensa entre operações, de modo que o \\textit{reset} que o "
+         "\\textit{testbench} legado aplica entre vetores não entra na medida e as "
+         "janelas dos dois núcleos são equivalentes. $E_{op} = P \\times "
+         "T_{janelas}/800$ e $E_{bit} = P \\times T_{janelas}/N_{bits}$, com "
          f"$N_{{bits}}$ = {num(lat_a['pt_bits'], 0)} (PT) ou "
-         f"{num(lat_a['adpt_bits'], 0)} (AD+PT). A janela do v1.2 inclui o "
-         "\\textit{reset} que o \\textit{testbench} aplica entre vetores (cerca de "
-         "5 ciclos por vetor); a do AEAD128 não tem \\textit{reset} entre operações. "
-         "Energia pelo RTL (sem esse acréscimo): $E_{op} = P \\times \\bar{N}_{ciclos} "
-         "\\times 100$\\,ns, com a média de ciclos do RTL. A 10\\,MHz, no canto "
+         f"{num(lat_a['adpt_bits'], 0)} (AD+PT). Conflitos PWR-19: objetos da mesma "
+         "\\textit{net} hierárquica com atividades diferentes no SAIF; o DC usa a maior "
+         "taxa, o que torna a estimativa conservadora. A 10\\,MHz, no canto "
          "ss/125\\,$^\\circ$C, a fuga domina; a energia dinâmica por operação "
          "praticamente não depende da frequência, enquanto a parcela de fuga escala "
-         "com o tempo de execução e cai na fmax."]))
+         "com o tempo de execução."]))
 
     # verificação
     fma, fmb = A["fm"], B["fm"]
@@ -1046,6 +1192,8 @@ def main():
          num(pb["nets_annotated_pct"], 2)],
         ["SAIF: \\textit{nets} do projeto", num(pa["nets_total"], 0),
          num(pb["nets_total"], 0)],
+        ["SAIF: conflitos de atividade (PWR-19)", num(pa["saif_conflicts"], 0),
+         num(pb["saif_conflicts"], 0)],
     ]
     (tab_dir / "tab_verificacao.tex").write_text(table(
         "tab:verificacao", "Verificação pós-síntese", "lrr",

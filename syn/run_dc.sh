@@ -33,4 +33,15 @@ grep -Fxq "[DC] PASS: $top_module" dc.log || {
   echo "[DC] FAIL: see ${log_dir#"$project_dir/"}/dc.log" >&2
   exit 1
 }
+# Violações de regras de projeto (DRC) que permanecem após o mapeamento:
+# quantidade de nets e pior folga, por regra.
+for rule in max_transition max_capacitance; do
+  awk -v rule="$rule" '
+    /^   [a-z_]+$/ { section = $1 }
+    section == rule && /\(VIOLATED\)/ && !/PIN :/ {
+      count++; slack = $(NF - 1) + 0; if (count == 1 || slack < worst) worst = slack
+    }
+    END { printf "%s_violations\t%d\n%s_worst_slack\t%s\n", rule, count, rule, count ? worst : 0 }
+  ' constraints.rpt >> status.tsv
+done
 cat status.tsv
