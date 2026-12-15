@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Simulação com netlist mapeada (GLS) e anotação SDF dos dois topos, a 100 ns,
+# com registro de atividade (SAIF) na janela das operações para a análise de
+# potência. Os testbenches funcionais existentes não são alterados.
+#
+# Ambiente:
+#   DC_RUN_ASCON    execução DC do ascon (ex.: ascon.dc.NPMyt8)
+#   DC_RUN_AEAD128  execução DC do ascon_aead128 (ex.: ascon_aead128.dc.Z6bre3)
+#   CELL_VERILOG    modelos Verilog das células da biblioteca (com specify)
+#   GLS_TOPS        subconjunto opcional: "ascon", "ascon_aead128" ou ambos
+# Saída: sim/work/gls.XXXXXX/<topo>/ (compile.log, simulation.log e
+# <topo>.saif) e status.tsv da suíte.
+set -euo pipefail
+
+project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$project_dir/sim/lib/common.sh"
+
+if [[ -z "${CELL_VERILOG:-}" || ! -r "$CELL_VERILOG" ]]; then
+  echo "CELL_VERILOG must name the readable cell Verilog models" >&2
+  exit 2
+fi
+cell_verilog="$(cd "$(dirname "$CELL_VERILOG")" && pwd)/$(basename "$CELL_VERILOG")"
+gls_tops="${GLS_TOPS:-ascon ascon_aead128}"
+
+# Valida a execução DC de um topo e devolve o diretório da netlist.
+netlist_dir() {
+  local top="$1" dc_run="$2" dir
+  dir="$project_dir/syn/netlist/$dc_run"
+  if ! [[ "$dc_run" =~ ^[A-Za-z0-9_.-]+$ && "$dc_run" == "$top".dc.* &&
+          -r "$dir/${top}_mapped.v" && -r "$dir/${top}_mapped.sdf" ]] ||
+     ! grep -Fxq "[DC] PASS: $top" "$project_dir/syn/log/$dc_run/dc.log"; then
+    echo "DC run for $top must be an approved run with netlist and SDF: '$dc_run'" >&2
+    exit 2
+  fi
+  echo "$dir"
+}
+
+for top in $gls_tops; do
+  case "$top" in
+    ascon) ascon_netlist_dir="$(netlist_dir ascon "${DC_RUN_ASCON:-}")" ;;
+    ascon_aead128) aead128_netlist_dir="$(netlist_dir ascon_aead128 "${DC_RUN_AEAD128:-}")" ;;
+    *) echo "Unsupported GLS top: $top" >&2; exit 2 ;;
+  esac
+done
+
+# Compila netlist + células + testbench + monitor SAIF e simula em out_dir.
+# Argumentos: topo, diretório da netlist, topo do testbench, instância do DUT,
+# número de operações e arquivos de testbench.
+simulate_netlist() {
+  local top="$1" netlist="$2" tb_top="$3" dut="$4" operations="$5"
+  shift 5
+  local out_dir="$run_dir/$top"
+  mkdir -p "$out_dir"
+  vcs -full64 -sverilog -timescale=1ns/1ps \
+    -top "$tb_top" -top gls_saif_monitor \
+    +define+CLK_HALF_PERIOD=50 \
+    "+define+GLS_DUT=$dut" \
+    "+define+GLS_DUT_NAME=\"$dut\"" \
+    "+define+GLS_SDF=\"$netlist/${top}_mapped.sdf\"" \
+    "+define+GLS_SAIF=\"$top.saif\"" \
+    "+define+GLS_OPERATIONS=$operations" \
+    +define+GLS_PERIOD_NS=100.0 \
+    +incdir+sim \
+    "$netlist/${top}_mapped.v" \
+    -v "$cell_verilog" \
+    "$@" sim/tb/gls_saif_monitor.sv \
+    -Mdir="$out_dir/csrc" -o "$out_dir/simv" -l "$out_dir/compile.log"
+  (cd "$out_dir" && ./simv -l simulation.log)
+}
+
+# Condições comuns aos dois topos: janela fechada, SAIF gerado, SDF anotado
+# sem erros e nenhuma violação de timing check.
+check_gls_window() {
+  local top="$1" dut="$2" operations="$3" out_dir="$run_dir/$1"
+  local log="$out_dir/simulation.log" violations
+  grep -Fxq "[GLS] OPERATIONS: $operations" "$log"
+  grep -Fxq "[GLS] SAIF_INSTANCE: $dut" "$log"
+  grep -Eq '^\[GLS\] WINDOW_NS: [0-9]+\.[0-9]{3}$' "$log"
+  [[ -s "$out_dir/$top.saif" ]]
+  # O VCS processa o SDF na compilação. Só se aceita o aviso SDFCOM_NNTC
+  # (hold/recovery negativos substituídos por 0, o que torna as checagens
+  # mais restritivas); qualquer outro problema de SDF reprova o topo.
+  grep -Fq 'Doing SDF annotation ...... Done' "$log"
+  if grep -E '(Error|Warning)-\[SDF' "$out_dir/compile.log" "$log" | grep -vq 'SDFCOM_NNTC'; then
+    echo "[GLS] unexpected SDF annotation messages for $top" >&2
+    return 1
+  fi
+  if grep -Eq '^Error-' "$out_dir/compile.log" "$log"; then
+    echo "[GLS] errors in VCS logs for $top" >&2
+    return 1
+  fi
+  violations="$(grep -c 'Timing violation' "$log" || true)"
+  echo "[GLS] TIMING_VIOLATIONS: $violations"
+  [[ "$violations" == 0 ]]
+}
+
+gls_ascon() {
+  simulate_netlist ascon "$ascon_netlist_dir" ascon_tb ascon_tb.dut 800 sim/tb/ascon_tb.sv
+  local log="$run_dir/ascon/simulation.log"
+  grep -Fxq '[TB] TESTS EXECUTED: 800' "$log"
+  grep -Fxq '[TB] TESTS PASSED:   800' "$log"
+  grep -Fxq '[TB] TESTS FAILED:   0' "$log"
+  check_gls_window ascon ascon_tb.dut 800
+}
+
+gls_aead128() {
+  local out_dir="$run_dir/ascon_aead128"
+  local reference_dir="$project_dir/sim/reference/ascon-c"
+  mkdir -p "$out_dir"
+  python3 sim/tools/gls_vectors.py sim/test_vectors.sv "$out_dir/gls_vectors.txt"
+  gcc -O2 -std=c99 -Wall -Wextra -Werror \
+    -I"$reference_dir/crypto_aead/asconaead128/ref" -I"$reference_dir/tests" \
+    sim/tools/gls_reference.c "$reference_dir/crypto_aead/asconaead128/ref/aead.c" \
+    -o "$out_dir/gls_reference"
+  "$out_dir/gls_reference" "$out_dir/gls_vectors.txt" "$out_dir/gls_aead128.txt" \
+    | tee "$out_dir/reference.log"
+  grep -Fxq '[GLS_REFERENCE] CASES: 800' "$out_dir/reference.log"
+  grep -Fxq '[GLS_REFERENCE] AD_TRANSFERS: 1200' "$out_dir/reference.log"
+  grep -Fxq '[GLS_REFERENCE] PT_TRANSFERS: 1312' "$out_dir/reference.log"
+  grep -Fxq '[GLS_REFERENCE] CIPHER_BLOCKS: 1312' "$out_dir/reference.log"
+  grep -Fxq '[GLS_REFERENCE] PASS' "$out_dir/reference.log"
+  simulate_netlist ascon_aead128 "$aead128_netlist_dir" gls_ascon_aead128_tb \
+    gls_ascon_aead128_tb.dut 800 sim/tb/gls_ascon_aead128_tb.sv
+  local log="$out_dir/simulation.log"
+  grep -Fxq '[GLS] CASES: 800' "$log"
+  grep -Fxq '[GLS] INITS: 800' "$log"
+  grep -Fxq '[GLS] TRANSFERS: 2512' "$log"
+  grep -Fxq '[GLS] AD_ENDS: 800' "$log"
+  grep -Fxq '[GLS] PT_ENDS: 800' "$log"
+  grep -Fxq '[GLS] CIPHER_BLOCKS: 1312' "$log"
+  grep -Fxq '[GLS] TAGS: 800' "$log"
+  grep -Fxq '[GLS] FAILURES: 0' "$log"
+  grep -Fxq '[GLS] PASS' "$log"
+  check_gls_window ascon_aead128 gls_ascon_aead128_tb.dut 800
+}
+
+# Cada topo roda num processo filho (--check) para que set -e valha dentro da
+# verificação; run_check registra o retorno sem interromper o outro topo.
+if [[ "${1:-}" == --check ]]; then
+  run_dir="${SIM_RUN_DIR:?}"
+  cd "$project_dir"
+  case "${2:-}" in
+    ascon) gls_ascon ;;
+    ascon_aead128) gls_aead128 ;;
+    *) exit 2 ;;
+  esac
+  exit 0
+fi
+
+if [[ " $gls_tops " == *" ascon_aead128 "* ]]; then
+  bash "$project_dir/sim/prepare_reference.sh"
+fi
+init_run gls
+cd "$project_dir"
+{
+  printf 'cell_verilog_sha256\t%s\n' "$(sha256sum "$cell_verilog" | cut -d' ' -f1)"
+  printf 'dc_run_ascon\t%s\n' "${DC_RUN_ASCON:--}"
+  printf 'dc_run_aead128\t%s\n' "${DC_RUN_AEAD128:--}"
+} > "$run_dir/inputs.tsv"
+
+for top in $gls_tops; do
+  run_check "gls_$top" bash "$project_dir/sim/run_gls_vcs.sh" --check "$top"
+done
+cat "$run_dir/status.tsv"
+(( failed_checks == 0 ))
