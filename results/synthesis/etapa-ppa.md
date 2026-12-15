@@ -55,10 +55,23 @@ validar todas as execuções. Ele exige:
   ou abortados;
 - simulação da netlist sem falhas nem violações de temporização;
 - potência calculada com o mesmo SAIF que a simulação registrou (hash,
-  instância, duração e período) e anotação de pelo menos 95 %.
+  instância, duração e período) e anotação de pelo menos 95 %;
+- netlist, SDF, `.ddc` e SVF com o SHA-256 registrado pela síntese, e
+  Formality, simulação e potência feitos sobre esses mesmos arquivos;
+- potência lida do próprio `power.rpt`, com interna, chaveamento e fuga
+  fechando com os totais do relatório; o `status.tsv` só é conferido
+  contra ele.
 
 Execuções com um único defeito injetado em cada um desses itens foram
-rejeitadas sem gravar saída.
+rejeitadas sem gravar saída (19 casos, incluindo a potência dinâmica
+editada no `status.tsv`).
+
+As etapas que consomem uma síntese aplicam as mesmas verificações antes de
+chamar a ferramenta (`syn/lib/dc_run.sh`). A simulação da netlist recusa
+sínteses com período diferente dos 100 ns dos testbenches; a potência
+recusa síntese de outro período, `.ddc` alterado ou SAIF de outra netlist;
+o Formality recusa netlist ou SVF alterados. Nove casos desse tipo
+terminaram com retorno 2 sem executar VCS, DC ou Formality.
 
 ## Resultados
 
@@ -216,25 +229,28 @@ PT) do conjunto comum, com 13 200 bytes de AD e 16 000 de PT.
 
 ## Evidências e reprodução
 
-Todas as execuções abaixo vêm de um único fluxo, `syn/log/ppa.ovoIOr`,
-cujo `runs.tsv` lista os IDs. As sínteses de 100 e 20 ns, o Formality e a
-latência reproduziram exatamente os valores da primeira execução.
+Todas as execuções abaixo vêm de um único fluxo, `syn/log/ppa.JQFXwx`,
+cujo `runs.tsv` lista os IDs. O fluxo foi executado com as verificações de
+hash e de período nas etapas. Todas as métricas reproduziram as das
+execuções anteriores, inclusive os pontos da busca de fmax; só a quarta
+casa decimal da fuga do AEAD128 mudou (258,4431 µW), porque o coletor passou
+a ler o valor do `power.rpt` e não do `status.tsv` arredondado.
 
 | Etapa | Execução |
 |---|---|
 | Regressão v1.2 | `sim/work/active_v12.kNa8i1` |
 | Suíte da etapa 6 | `sim/work/stage6_truncation.82eVAB` |
 | FC (elaboração) | `syn/log/ascon.Cu70s2`, `syn/log/ascon_aead128.ctswf7` |
-| DC a 100 ns | `syn/log/ascon.dc.Bqfrfg`, `syn/log/ascon_aead128.dc.Xj3wf0` |
-| DC a 20 ns | `syn/log/ascon.dc.oSP2NR`, `syn/log/ascon_aead128.dc.GjblbQ` |
-| Fmax | `syn/log/ascon.fmax.f6a4Sa` (ponto `ascon.dc.BnGMQm`), `syn/log/ascon_aead128.fmax.mvsyMy` (ponto `ascon_aead128.dc.TahbYN`) |
-| Formality | `syn/log/ascon.fm.ujnoQ0`, `syn/log/ascon_aead128.fm.36thAE` |
-| Simulação da netlist e SAIF | `sim/work/gls.eHZkQo` |
-| Potência | `syn/log/ascon.power.SSbVxf`, `syn/log/ascon_aead128.power.mDbIc6` |
-| Latência | `sim/work/latency.lY2VBF` |
+| DC a 100 ns | `syn/log/ascon.dc.1q9KM1`, `syn/log/ascon_aead128.dc.KIpjgJ` |
+| DC a 20 ns | `syn/log/ascon.dc.KmqvN9`, `syn/log/ascon_aead128.dc.xyTWuT` |
+| Fmax | `syn/log/ascon.fmax.UGaR39` (ponto `ascon.dc.4a67sK`), `syn/log/ascon_aead128.fmax.z022vm` (ponto `ascon_aead128.dc.hjsdiQ`) |
+| Formality | `syn/log/ascon.fm.gh80X1`, `syn/log/ascon_aead128.fm.y3oiWp` |
+| Simulação da netlist e SAIF | `sim/work/gls.Z6eF7U` |
+| Potência | `syn/log/ascon.power.2uHCFB`, `syn/log/ascon_aead128.power.GbruMF` |
+| Latência | `sim/work/latency.NC23Il` |
 
-`results/synthesis/ppa_fontes.tsv` registra o SHA-256 de cada relatório
-lido pelo coletor. Esses diretórios não são versionados. Para reproduzir
+`results/synthesis/ppa_fontes.tsv` registra o SHA-256 de cada relatório e
+artefato (netlist, SDF, `.ddc` e SVF) lido pelo coletor. Esses diretórios não são versionados. Para reproduzir
 tudo a partir de um checkout, nos dois topos:
 
 ```bash

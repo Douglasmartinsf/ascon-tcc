@@ -18,16 +18,16 @@ project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$project_dir"
 
 exec python3 syn/tools/collect_ppa.py \
-  --dc-100 ascon=ascon.dc.Bqfrfg \
-  --dc-100 ascon_aead128=ascon_aead128.dc.Xj3wf0 \
-  --dc-20 ascon=ascon.dc.oSP2NR \
-  --dc-20 ascon_aead128=ascon_aead128.dc.GjblbQ \
-  --fmax ascon=ascon.fmax.f6a4Sa \
-  --fmax ascon_aead128=ascon_aead128.fmax.mvsyMy \
-  --fm ascon=ascon.fm.ujnoQ0 \
-  --fm ascon_aead128=ascon_aead128.fm.36thAE \
-  --power ascon=ascon.power.SSbVxf \
-  --power ascon_aead128=ascon_aead128.power.mDbIc6 \
-  --gls gls.eHZkQo \
-  --latency latency.lY2VBF \
+  --dc-100 ascon=ascon.dc.1q9KM1 \
+  --dc-100 ascon_aead128=ascon_aead128.dc.KIpjgJ \
+  --dc-20 ascon=ascon.dc.KmqvN9 \
+  --dc-20 ascon_aead128=ascon_aead128.dc.xyTWuT \
+  --fmax ascon=ascon.fmax.UGaR39 \
+  --fmax ascon_aead128=ascon_aead128.fmax.z022vm \
+  --fm ascon=ascon.fm.gh80X1 \
+  --fm ascon_aead128=ascon_aead128.fm.y3oiWp \
+  --power ascon=ascon.power.2uHCFB \
+  --power ascon_aead128=ascon_aead128.power.GbruMF \
+  --gls gls.Z6eF7U \
+  --latency latency.NC23Il \
   "$@"

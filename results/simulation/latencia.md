@@ -90,7 +90,7 @@ item seguinte.
 Ambiente: VCS `X-2025.06-SP2-5_Full64`, GCC 11.5.0, ascon-c na revisão
 fixada em `sim/reference/ascon-c.rev`.
 
-- Execução aprovada: `sim/work/latency.lY2VBF/` (fluxo `syn/log/ppa.ovoIOr`; os CSVs são idênticos aos da execução anterior), com `status.tsv`,
+- Execução aprovada: `sim/work/latency.NC23Il/` (fluxo `syn/log/ppa.JQFXwx`; os CSVs são idênticos aos das execuções anteriores), com `status.tsv`,
   `latency.csv`, `latency_grid.csv`, `latency_summary.txt` e os logs.
 
 | Arquivo | SHA-256 |
