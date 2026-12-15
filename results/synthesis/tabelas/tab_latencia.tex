@@ -15,11 +15,11 @@
     Finalização & 14 & 14,00 & 14 & 18 & 18,00 & 18 \\
     \midrule
     Total & 43 & 64,64 & 99 & 49 & 65,53 & 99 \\
-    Total médio na fmax (ns) & \multicolumn{3}{c}{1\,208,8} & \multicolumn{3}{c}{825,7} \\
+    Total médio na fmax (ns) & \multicolumn{3}{c}{1\,157,1} & \multicolumn{3}{c}{799,5} \\
     Total médio a 10\,MHz ($\mu$s) & \multicolumn{3}{c}{6,46} & \multicolumn{3}{c}{6,55} \\
     \bottomrule
   \end{tabular}
   % \fonte{Elaborado pelo autor.}  % descomente se a classe (mdt-ufsm/abnTeX2) definir \fonte; não foi possível confirmar
   \par\smallskip
-  {\footnotesize\raggedright Nota: Ciclos medidos na simulação RTL (\texttt{latency.44DTS8}), do início aceito até \texttt{end\_tag\_o}, para os 800 pares (AD, PT) sem preenchimento extraídos dos vetores do v1.2 (AD de 1 a 32\,B e PT de 8 a 32\,B; 13\,200\,B de AD e 16\,000\,B de PT no total). O v1.2 recebe blocos de 64\,b já preenchidos pelo \textit{host}; o AEAD128 preenche internamente. Total na fmax = ciclos médios $\times$ período mínimo.\par}
+  {\footnotesize\raggedright Nota: Ciclos medidos na simulação RTL (\texttt{latency.lY2VBF}), do início aceito até \texttt{end\_tag\_o}, para os 800 pares (AD, PT) sem preenchimento extraídos dos vetores do v1.2 (AD de 1 a 32\,B e PT de 8 a 32\,B; 13\,200\,B de AD e 16\,000\,B de PT no total). O v1.2 recebe blocos de 64\,b já preenchidos pelo \textit{host}; o AEAD128 preenche internamente. Total na fmax = ciclos médios $\times$ menor período medido que atende setup.\par}
 \end{table}

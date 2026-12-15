@@ -9,7 +9,12 @@ Compiler `X-2025.06-SP5` com a biblioteca SAED32 HVT
 biblioteca fica fora do repositório e entra por `TARGET_DB`; os modelos
 Verilog das células, por `CELL_VERILOG`. Unidades: ns, fF, MΩ, V, µA.
 1 GE corresponde à área da `NAND2X1_HVT`, 2,54144 µm². A área é de
-células, com o modelo de fio `ForQA` da biblioteca em modo `enclosed`.
+células. Os modelos de fio são escolhidos pelo DC conforme a área de cada
+bloco, em modo `enclosed`: 16000 no topo do v1.2 e 70000 no topo do
+AEAD128 (35000 no controlador, 16000 no inicializador e nas permutações),
+com modelos menores, até `ForQA`, nos submódulos pequenos. Os modelos de
+fio são estimativas estatísticas, e os dois topos não usam o mesmo modelo
+de topo, o que entra nos limites da comparação.
 
 Os dois topos usam o mesmo `ascon.sdc` canônico e as mesmas opções:
 `compile_ultra -no_autoungroup`, sem clock gating nem retiming. O SDC
@@ -31,11 +36,29 @@ as fontes.
 | Formality, RTL × netlist de 100 ns | 719 pontos aprovados, 0 falhos, 0 não verificados | 2243 pontos aprovados, 0 falhos, 0 não verificados |
 | Simulação da netlist com SDF (máx.) a 100 ns | 800/800, 0 violações de timing | 800/800 contra a referência C, 0 violações |
 | Anotação SAIF no DC | 100 % de nets, portas e pinos | 100 % de nets, portas e pinos |
+| Conflitos de atividade no SAIF (PWR-19) | 2 546 | 3 644 |
 
 O Formality usou o SVF da própria execução DC, sem diretivas rejeitadas.
 A simulação da netlist usou o canto máximo do SDF; os valores negativos de
 hold e recovery foram zerados pelo VCS, o que torna as checagens mais
 restritivas.
+
+O coletor (`syn/tools/collect_ppa.py`) só grava as métricas depois de
+validar todas as execuções. Ele exige:
+
+- o marcador PASS de cada ferramenta;
+- o período esperado em cada cenário (100 ns, 20 ns e o ponto escolhido
+  da busca);
+- setup atendido em todos os cenários;
+- o mesmo SHA-256 da biblioteca no DC, no Formality e na potência;
+- Formality com verificação concluída e sem pontos falhos, não verificados
+  ou abortados;
+- simulação da netlist sem falhas nem violações de temporização;
+- potência calculada com o mesmo SAIF que a simulação registrou (hash,
+  instância, duração e período) e anotação de pelo menos 95 %.
+
+Execuções com um único defeito injetado em cada um desses itens foram
+rejeitadas sem gravar saída.
 
 ## Resultados
 
@@ -48,14 +71,14 @@ Os números abaixo vêm de `results/synthesis/ppa.csv`, gerado por
 | Área a 100 ns | 13 470,9 µm² (5 300 GE) | 34 898,3 µm² (13 732 GE) | 2,59× |
 | Flip-flops (área sequencial) | 522 (27,6 %) | 1967 (40,1 %) | 3,77× |
 | Área a 20 ns | 14 078,6 µm² (+4,5 %) | 34 822,3 µm² (−0,2 %) | 2,47× |
-| Período mínimo e fmax | 18,7 ns, 53,48 MHz | 12,6 ns, 79,37 MHz | 1,48× |
-| Área na fmax | 15 526,7 µm² (+15,3 %) | 39 505,4 µm² (+13,2 %) | 2,54× |
+| Menor período medido com WNS ≥ 0 (fmax) | 17,9 ns, 55,87 MHz | 12,2 ns, 81,97 MHz | 1,47× |
+| Área nesse ponto | 16 726,7 µm² (+24,2 %) | 42 668,5 µm² (+22,3 %) | 2,55× |
 | Latência total média (800 pares) | 64,64 ciclos | 65,53 ciclos | 1,01× |
-| Vazão em regime na fmax | 427,8 Mbit/s | 781,4 Mbit/s | 1,83× |
-| Vazão em regime por área na fmax | 70,0 Mbit/s/kGE | 50,3 Mbit/s/kGE | 0,72× |
-| Potência a 10 MHz: total / dinâmica / fuga | 110,22 / 40,31 / 69,91 µW | 333,63 / 75,16 / 258,47 µW | 3,03× / 1,86× / 3,70× |
-| Energia por operação (janela da GLS): total / dinâmica | 778,5 / 284,7 pJ | 2219,6 / 500,0 pJ | 2,85× / 1,76× |
-| Energia por bit de PT (janela da GLS) | 4,87 pJ/bit | 13,87 pJ/bit | 2,85× |
+| Vazão em regime na fmax | 446,9 Mbit/s | 807,1 Mbit/s | 1,81× |
+| Vazão em regime por área na fmax | 67,9 Mbit/s/kGE | 48,1 Mbit/s/kGE | 0,71× |
+| Potência a 10 MHz: total / dinâmica / fuga | 113,36 / 41,88 / 71,49 µW | 333,52 / 75,08 / 258,44 µW | 2,94× / 1,79× / 3,62× |
+| Energia por operação (janelas ativas): total / dinâmica | 733,3 / 270,9 pJ | 2186,2 / 492,1 pJ | 2,98× / 1,82× |
+| Energia por bit de PT (janelas ativas) | 4,58 pJ/bit | 13,66 pJ/bit | 2,98× |
 
 ### Área
 
@@ -71,24 +94,64 @@ inicialização e datapath é a otimização mais evidente.
 
 ### Desempenho temporal
 
-A busca binária com resolução de 0,1 ns sintetizou 9 pontos no v1.2 e 8
-no AEAD128. Os vizinhos violados são 18,6 ns (WNS −0,0074 ns) e 12,5 ns
-(WNS −0,0007 ns). O `compile_ultra` não é monotônico no período (por
-exemplo, 18,8 ns fecha e 18,6 ns falha no v1.2), então a fmax tem
-incerteza de cerca de ±0,5 ns: 52,1 a 54,9 MHz no v1.2 e 76,3 a 82,6 MHz
-no AEAD128.
+Critério: setup (WNS ≥ 0) na síntese lógica. O `compile_ultra` reotimiza
+a lógica a cada período e não é monotônico, de modo que um período menor
+pode fechar enquanto um maior viola. Por isso a "fmax" publicada é o
+menor período **medido** que atende setup entre todos os pontos
+sintetizados, e não um mínimo garantido. Não há faixa de incerteza: os
+pontos medidos estão em `fmax.tsv` de cada busca.
 
-No v1.2, o caminho crítico na fmax sai do estado da FSM (`U0/Ep_reg_1_`)
-e chega ao registrador de estado passando por xor_begin, pC, pS, pL e
-xor_end, com 16 níveis lógicos: o controle está no caminho. No AEAD128,
-o caminho fica dentro de uma rodada (`state_o_reg` → `state_o_reg`, 7
-níveis), o que explica a fmax 48 % maior. A área cresce 13 a 15 % na
-fmax; a 20 ns, período que os dois atendem, o crescimento é de +4,5 % e
-−0,2 % (o negativo é ruído do compilador).
+A busca (`syn/run_fmax.sh`) começa por uma síntese sobre-restrita, na
+metade do período estimado pela síntese de 100 ns. O atraso alcançado
+nela (período − WNS) estima o limite por baixo: 17,5 ns no v1.2 e
+12,1 ns no AEAD128. Em seguida vêm grades de 4 sínteses em paralelo, com
+passo de 0,5 ns e depois de 0,1 ns, até não haver intervalo maior que
+0,1 ns entre o menor período atendido e o maior violado abaixo dele.
 
-Cada topo tem 3 violações de max transition após o mapeamento, todas
-pequenas (pior caso −0,09 ns, em uma net do controlador do AEAD128), sem
-violações de capacitância.
+| Período (ns) | v1.2: WNS (ns) | Período (ns) | AEAD128: WNS (ns) |
+|---|---|---|---|
+| 11,7 | −5,749 | 10,6 | −1,462 |
+| 17,5 | −0,210 | 12,1 | −0,015 |
+| 17,6 | −0,145 | **12,2** | **+0,0002** |
+| 17,7 | −0,440 | 12,3 | −0,001 |
+| 17,8 | −0,166 | 12,4 | −0,124 |
+| **17,9** | **+0,0005** | 12,5 | −0,001 |
+| 18,0 | +0,0002 | 12,6 | +0,001 |
+| 18,5 | −0,004 | 13,1 | +0,002 |
+| 19,0 | +0,00001 | 13,6 | +0,001 |
+
+A não monotonicidade aparece nos dois núcleos:
+
+- v1.2: 18,5 ns viola, enquanto 17,9, 18,0 e 19,0 ns fecham.
+- AEAD128: 12,3 a 12,5 ns violam, enquanto 12,2 e 12,6 ns fecham.
+
+Uma bisseção simples teria parado em 18,7 ns e 12,6 ns, como na primeira
+versão deste fluxo. A razão de frequência entre os núcleos quase não muda
+(1,48× antes, 1,47× agora).
+
+No v1.2, o caminho crítico no ponto escolhido sai do estado da FSM
+(`U0/Ep_reg_3_`), passa pelo multiplexador de entrada, xor_begin, pC, pS
+e pL e chega ao registrador da tag (`U3/UTag`), com 17 níveis lógicos: o
+controle está no caminho. No AEAD128, o caminho fica dentro de uma rodada
+da permutação do inicializador (7 níveis), o que explica a fmax 47 %
+maior.
+
+A área cresce 22 a 24 % no ponto escolhido. A 20 ns, período que os dois
+atendem, o crescimento é de +4,5 % e −0,2 % (o negativo é ruído do
+compilador).
+
+O mapeamento deixa violações de regras de projeto, que não entram no
+critério de setup:
+
+| Cenário | v1.2 | AEAD128 |
+|---|---|---|
+| Max transition a 100 ns | 3 nets, pior −0,12 ns | 3 nets, pior −0,09 ns |
+| Max transition no ponto escolhido | 2 nets, pior −0,03 ns | 8 nets, pior −0,07 ns |
+| Max capacitance no ponto escolhido | nenhuma | 2 nets, pior −10,41 fF |
+
+No AEAD128, a pior net de capacitância é interna à permutação do
+inicializador: 74,41 fF contra o limite de 64 fF. A síntese de 100 ns não
+tem violações de capacitância.
 
 ### Latência e vazão
 
@@ -105,22 +168,34 @@ netlists de 100 ns, com a atividade SAIF da simulação da netlist e o
 clock de 100 ns. A carga é a mesma nos dois núcleos: os 800 pares (AD,
 PT) do conjunto comum, com 13 200 bytes de AD e 16 000 de PT.
 
-- A fuga domina a 10 MHz no canto ss/125 °C: 63 % no v1.2 e 78 % no
+- A fuga domina a 10 MHz no canto ss/125 °C: 63 % no v1.2 e 77 % no
   AEAD128. Os registradores respondem por 233 dos 334 µW do AEAD128, e a
   rede de relógio custa 58,5 contra 15,5 µW (3,77×, a razão dos
-  flip-flops). A potência de chaveamento do AEAD128 é menor (6,16 contra
-  7,78 µW). Clock gating dos registradores ociosos é trabalho futuro.
-- Energia por operação = potência × janela da GLS / 800. A janela do v1.2
-  inclui o reset que o testbench aplica entre vetores (70,63 ciclos por
-  operação, contra 64,64 no RTL); a do AEAD128 não tem reset entre
-  operações (66,53 contra 65,53). A tabela de potência traz também a
-  estimativa pelos ciclos do RTL × 100 ns, que remove esse efeito: 712,5
-  contra 2 186,3 pJ por operação.
+  flip-flops). A potência de chaveamento do AEAD128 é menor (6,14 contra
+  8,26 µW). Clock gating dos registradores ociosos é trabalho futuro.
+- O SAIF cobre só as janelas ativas de cada operação, da borda que aceita
+  a inicialização até `end_tag_o`. Entre operações, a contagem fica
+  suspensa, e a `DURATION` do SAIF é a soma das janelas. Assim, o reset
+  que o testbench legado aplica entre vetores não entra na medida.
+- As janelas são equivalentes nos dois núcleos e batem com o RTL: 64,69
+  ciclos por operação no v1.2 (RTL: 64,64) e 65,55 no AEAD128 (RTL:
+  65,53). A pequena diferença vem da borda de início, contada na aceitação
+  do init.
+- Energia por operação = potência × soma das janelas / 800. A versão
+  anterior deste relatório trazia também uma estimativa pelos ciclos do
+  RTL, que combinava potência medida com reset e tempo sem reset. Ela foi
+  retirada.
+- O DC relata conflitos de atividade (PWR-19): 2 546 no v1.2 e 3 644 no
+  AEAD128. São objetos da mesma net hierárquica, como portas de submódulo
+  e a net de cima, com taxas diferentes no SAIF. O DC usa a maior taxa, de
+  modo que a potência dinâmica é uma estimativa conservadora nos dois
+  núcleos.
 - A energia dinâmica por operação não depende da frequência; a parcela de
-  fuga escala com o tempo de execução. Na fmax, com as netlists de 100 ns,
-  a fuga por operação cairia para cerca de 84,5 pJ (v1.2) e 213,4 pJ
-  (AEAD128), dando cerca de 345 contra 706 pJ por operação (≈ 2,05×). É
-  uma extrapolação: as netlists na fmax são 13 a 15 % maiores.
+  fuga escala com o tempo de execução. Com as netlists de 100 ns, a fuga
+  por operação no ponto de fmax cairia para cerca de 82,7 pJ (v1.2) e
+  206,6 pJ (AEAD128). Somando a energia dinâmica, ficam cerca de 354 contra
+  699 pJ por operação (≈ 1,98×). É uma extrapolação, porque as netlists no
+  ponto de fmax são 22 a 24 % maiores.
 
 ## Limites
 
@@ -129,7 +204,11 @@ PT) do conjunto comum, com 13 200 bytes de AD e 16 000 de PT.
   é válida porque ambos usam a mesma biblioteca, o mesmo SDC e as mesmas
   opções.
 - Síntese lógica com modelo de fio: sem posicionamento, roteamento,
-  árvore de relógio nem parasitas extraídos.
+  árvore de relógio nem parasitas extraídos. Os modelos de fio do topo
+  diferem entre os núcleos (16000 e 70000), por serem escolhidos pela área.
+- A fmax é o menor período medido que atende setup, e não um mínimo
+  garantido; as netlists dos pontos escolhidos ainda têm violações de
+  transição e, no AEAD128, de capacitância.
 - Sem PrimeTime: a potência é a estimativa do DC com SAIF, em um único
   canto. Formality, simulação da netlist e potência usam as netlists de
   100 ns, não as da fmax.
@@ -137,34 +216,52 @@ PT) do conjunto comum, com 13 200 bytes de AD e 16 000 de PT.
 
 ## Evidências e reprodução
 
+Todas as execuções abaixo vêm de um único fluxo, `syn/log/ppa.ovoIOr`,
+cujo `runs.tsv` lista os IDs. As sínteses de 100 e 20 ns, o Formality e a
+latência reproduziram exatamente os valores da primeira execução.
+
 | Etapa | Execução |
 |---|---|
 | Regressão v1.2 | `sim/work/active_v12.kNa8i1` |
 | Suíte da etapa 6 | `sim/work/stage6_truncation.82eVAB` |
 | FC (elaboração) | `syn/log/ascon.Cu70s2`, `syn/log/ascon_aead128.ctswf7` |
-| DC a 100 ns | `syn/log/ascon.dc.NPMyt8`, `syn/log/ascon_aead128.dc.Z6bre3` |
-| DC a 20 ns | `syn/log/ascon.dc.wArCxm`, `syn/log/ascon_aead128.dc.hBmcgX` |
-| Fmax | `syn/log/ascon.fmax.oI9H59` (ponto `ascon.dc.Y6WSpd`), `syn/log/ascon_aead128.fmax.3DabSA` (ponto `ascon_aead128.dc.7YYK3W`) |
-| Formality | `syn/log/ascon.fm.xUuUkz`, `syn/log/ascon_aead128.fm.LDYDmq` |
-| Simulação da netlist e SAIF | `sim/work/gls.casZdZ` |
-| Potência | `syn/log/ascon.power.jZGUPA`, `syn/log/ascon_aead128.power.mXPyw0` |
-| Latência | `sim/work/latency.44DTS8` |
+| DC a 100 ns | `syn/log/ascon.dc.Bqfrfg`, `syn/log/ascon_aead128.dc.Xj3wf0` |
+| DC a 20 ns | `syn/log/ascon.dc.oSP2NR`, `syn/log/ascon_aead128.dc.GjblbQ` |
+| Fmax | `syn/log/ascon.fmax.f6a4Sa` (ponto `ascon.dc.BnGMQm`), `syn/log/ascon_aead128.fmax.mvsyMy` (ponto `ascon_aead128.dc.TahbYN`) |
+| Formality | `syn/log/ascon.fm.ujnoQ0`, `syn/log/ascon_aead128.fm.36thAE` |
+| Simulação da netlist e SAIF | `sim/work/gls.eHZkQo` |
+| Potência | `syn/log/ascon.power.SSbVxf`, `syn/log/ascon_aead128.power.mDbIc6` |
+| Latência | `sim/work/latency.lY2VBF` |
 
 `results/synthesis/ppa_fontes.tsv` registra o SHA-256 de cada relatório
-lido pelo coletor.
+lido pelo coletor. Esses diretórios não são versionados. Para reproduzir
+tudo a partir de um checkout, nos dois topos:
 
 ```bash
 export TARGET_DB=<caminho>/saed32hvt_ss0p75v125c.db
 export CELL_VERILOG=<caminho>/saed32nm_hvt.v
-TOP_MODULE=ascon ./syn/run_dc.sh
-TOP_MODULE=ascon_aead128 ./syn/run_dc.sh
-TOP_MODULE=ascon DC_RUN=<ascon.dc.id> ./syn/run_fm.sh
-TOP_MODULE=ascon DC_REFERENCE_RUN=<ascon.dc.id> ./syn/run_fmax.sh
-DC_RUN_ASCON=<id> DC_RUN_AEAD128=<id> ./sim/run_gls_vcs.sh
-TOP_MODULE=ascon DC_RUN=<id> SAIF=<arquivo> SAIF_INSTANCE=ascon_tb/dut ./syn/run_power.sh
-./sim/run_latency.sh
-./syn/run_collect_ppa.sh
+./syn/run_ppa_flow.sh            # FMAX_JOBS=4 por topo; ~35 min
 ```
 
-Os IDs das execuções de referência estão no cabeçalho de
-`syn/run_collect_ppa.sh`.
+O fluxo executa, nesta ordem:
+
+1. a latência;
+2. as sínteses de 100 ns dos dois topos;
+3. a busca de fmax dos dois topos em background, enquanto rodam as
+   sínteses de 20 ns e o Formality;
+4. a simulação das netlists de 100 ns;
+5. a potência;
+6. a coleta, com os IDs novos registrados em `syn/log/ppa.<id>/runs.tsv`.
+
+As etapas avulsas são:
+
+```bash
+TOP_MODULE=<topo> ./syn/run_dc.sh                        # 100 ns
+TOP_MODULE=<topo> CLOCK_PERIOD_NS=20 ./syn/run_dc.sh     # 20 ns
+TOP_MODULE=<topo> DC_RUN=<topo>.dc.<id> ./syn/run_fm.sh
+TOP_MODULE=<topo> DC_REFERENCE_RUN=<topo>.dc.<id> ./syn/run_fmax.sh
+DC_RUN_ASCON=<id> DC_RUN_AEAD128=<id> ./sim/run_gls_vcs.sh
+TOP_MODULE=<topo> GLS_RUN=gls.<id> ./syn/run_power.sh
+./sim/run_latency.sh
+./syn/run_collect_ppa.sh         # IDs de referência acima
+```
