@@ -155,6 +155,27 @@ def read_text(path):
     return data.decode("utf-8", errors="replace")
 
 
+def file_sha256(path):
+    """SHA-256 de um arquivo binário ou grande, registrado como fonte."""
+    path = Path(path)
+    if not path.is_file():
+        die(f"arquivo ausente: {rel(path)}")
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    SOURCES.append((rel(path), digest.hexdigest()))
+    return digest.hexdigest()
+
+
+def dc_artifacts(run_id, top):
+    """Artefatos de uma execução de syn/run_dc.sh (como em syn/lib/dc_run.sh)."""
+    return {"netlist": ROOT / "syn/netlist" / run_id / f"{top}_mapped.v",
+            "sdf": ROOT / "syn/netlist" / run_id / f"{top}_mapped.sdf",
+            "ddc": ROOT / "syn/mapped" / run_id / f"{top}.ddc",
+            "svf": ROOT / "syn/mapped" / run_id / f"{top}.svf"}
+
+
 def rel(path):
     try:
         return str(Path(path).resolve().relative_to(ROOT))
@@ -281,35 +302,81 @@ def parse_qor(path):
     return out
 
 
-def parse_power(run):
+POWER_SCALE = {"pW": 1e-6, "nW": 1e-3, "uW": 1.0, "mW": 1e3, "W": 1e6}
+
+
+def report_power_value(text, label, path):
+    """Valor em µW de uma linha 'label = valor unidade' do power.rpt."""
+    match = re.search(rf"^\s*{label}\s*=\s*([0-9.eE+-]+)\s*(pW|nW|uW|mW|W)\b", text, re.M)
+    if not match:
+        die(f"{rel(path)}: '{label}' ausente")
+    return float(match.group(1)) * POWER_SCALE[match.group(2)]
+
+
+def same_value(a, b, rel_tol=1e-5, abs_tol=1e-6):
+    return abs(a - b) <= max(rel_tol * max(abs(a), abs(b)), abs_tol)
+
+
+def parse_power(run, top):
+    """Potência lida do próprio power.rpt; o status.tsv só é conferido contra ele."""
     status = read_kv(run / "status.tsv")
-    text = read_text(run / "power.rpt")
+    rpt = run / "power.rpt"
+    text = read_text(rpt)
+    design = re.search(r"^Design\s*:\s*(\S+)", text, re.M)
+    if not design or design.group(1) != top:
+        die(f"{rel(rpt)}: relatório de {design.group(1) if design else '?'}, esperado {top}")
+    report = {key: report_power_value(text, label, rpt) for key, label in (
+        ("internal_uw", "Cell Internal Power"), ("switching_uw", "Net Switching Power"),
+        ("dynamic_uw", "Total Dynamic Power"), ("leakage_uw", "Cell Leakage Power"))}
     groups = {}
     for name in ("clock_network", "register", "combinational"):
         match = re.search(rf"^{name}\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)", text, re.M)
         if not match:
-            die(f"{rel(run / 'power.rpt')}: grupo {name} ausente")
+            die(f"{rel(rpt)}: grupo {name} ausente")
         groups[name] = float(match.group(4))  # coluna Total, em µW
+    total = re.search(r"^Total\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+([0-9.eE+-]+)\s*"
+                      r"(pW|nW|uW|mW|W)\b", text, re.M)
+    if not total:
+        die(f"{rel(rpt)}: linha Total ausente")
+    report_total = float(total.group(1)) * POWER_SCALE[total.group(2)]
+    # Coerência interna do relatório (arredondado a 4 casas em µW). O total
+    # publicado é dinâmica + fuga, como nas linhas da tabela.
+    if not same_value(report["internal_uw"] + report["switching_uw"], report["dynamic_uw"],
+                      abs_tol=2e-3) or \
+            not same_value(report["dynamic_uw"] + report["leakage_uw"], report_total,
+                           abs_tol=2e-3):
+        die(f"{rel(rpt)}: interna + chaveamento + fuga não fecham com os totais")
+    report["total_uw"] = report["dynamic_uw"] + report["leakage_uw"]
     saif = read_text(run / "saif.rpt")
     match = re.search(r"^\s*Nets\s+(\d+)\s*\(\s*([0-9.]+)%\)\s+\d+\s*\([^)]*\)\s+"
                       r"\d+\s*\([^)]*\)\s+(\d+)", saif, re.M)
     if not match:
         die(f"{rel(run / 'saif.rpt')}: linha Nets ausente")
+    conflicts = re.search(r"There are (\d+) switching activity information conflicts", saif)
+    report["nets_annotated_pct"] = float(match.group(2))
+    report["saif_conflicts"] = int(conflicts.group(1)) if conflicts else 0
     read_text(run / "power_hier.rpt")  # registrada como fonte
-    if f"[POWER] PASS: {status.get('top')}" not in read_text(run / "dc.log").splitlines():
+    if f"[POWER] PASS: {top}" not in read_text(run / "dc.log").splitlines():
         die(f"{rel(run)}: dc.log sem [POWER] PASS")
-    for key in ("gls_run", "saif_sha256", "saif_instance", "library_sha256",
-                "saif_conflicts"):
+    for key in ("top", "dc_run", "gls_run", "saif_sha256", "saif_instance", "library_sha256",
+                "ddc_sha256", "clock_period_ns", "saif_conflicts", "nets_annotated_pct",
+                "internal_uw", "switching_uw", "dynamic_uw", "leakage_uw"):
         if not status.get(key):
             die(f"{rel(run)}: status.tsv sem {key} (gere com syn/run_power.sh atual)")
-    out = {k: float(status[k]) for k in ("internal_uw", "switching_uw", "dynamic_uw",
-                                         "leakage_uw", "nets_annotated_pct",
-                                         "clock_period_ns")}
+    # O status.tsv é derivado do relatório; qualquer divergência indica edição
+    # ou relatório trocado, e a coleta é recusada.
+    diverge = [k for k in ("internal_uw", "switching_uw", "dynamic_uw", "leakage_uw",
+                           "nets_annotated_pct")
+               if not same_value(float(status[k]), report[k])]
+    if int(status["saif_conflicts"]) != report["saif_conflicts"]:
+        diverge.append("saif_conflicts")
+    if diverge:
+        die(f"{rel(run)}: status.tsv diverge de power.rpt/saif.rpt em {', '.join(diverge)}")
+    out = dict(report)
+    out["clock_period_ns"] = float(status["clock_period_ns"])
     for key in ("top", "dc_run", "gls_run", "saif_sha256", "saif_instance",
-                "library_sha256"):
+                "library_sha256", "ddc_sha256"):
         out[key] = status[key]
-    out["saif_conflicts"] = int(status["saif_conflicts"])
-    out["total_uw"] = out["dynamic_uw"] + out["leakage_uw"]
     out["groups"] = groups
     out["nets_annotated"] = int(match.group(1))
     out["nets_total"] = int(match.group(3))
@@ -320,7 +387,8 @@ def parse_gls(run, top):
     """gls.tsv do topo e linhas '[GLS] CHAVE: valor' e '[TB] ...' dos logs."""
     meta = read_kv(run / top / "gls.tsv")
     for key in ("dc_run", "saif_sha256", "saif_instance", "clock_period_ns",
-                "window_ns", "saif_duration_ns", "operations", "timing_violations"):
+                "window_ns", "saif_duration_ns", "operations", "timing_violations",
+                "netlist_sha256", "sdf_sha256"):
         if not meta.get(key):
             die(f"GLS {top}: gls.tsv sem {key} (gere com sim/run_gls_vcs.sh atual)")
     saif = run / top / meta["saif"]
@@ -348,7 +416,8 @@ def parse_gls(run, top):
            "dc_run": meta["dc_run"], "saif_sha256": meta["saif_sha256"],
            "saif_instance": meta["saif_instance"],
            "clock_period_ns": float(meta["clock_period_ns"]),
-           "saif_duration_ns": float(meta["saif_duration_ns"])}
+           "saif_duration_ns": float(meta["saif_duration_ns"]),
+           "netlist_sha256": meta["netlist_sha256"], "sdf_sha256": meta["sdf_sha256"]}
     if abs(out["window_ns"] - float(meta["window_ns"])) > 0.01 or \
             abs(out["window_ns"] - out["saif_duration_ns"]) > 0.01:
         die(f"GLS {top}: janela do log, gls.tsv e DURATION do SAIF divergem")
@@ -439,6 +508,14 @@ def dc_scenario(run_id, top, period_ns=None):
         die(f"{run_id}: dc.log sem [DC] PASS: {top}")
     if not status.get("library_sha256"):
         die(f"{run_id}: status.tsv sem library_sha256")
+    artifacts = {}
+    for kind, path in dc_artifacts(run_id, top).items():
+        recorded = status.get(f"{kind}_sha256")
+        if not recorded:
+            die(f"{run_id}: status.tsv sem {kind}_sha256 (gere com syn/run_dc.sh atual)")
+        if file_sha256(path) != recorded:
+            die(f"{run_id}: {kind} difere do SHA-256 registrado na síntese")
+        artifacts[kind] = recorded
     period = round(float(status["clock_period_ns"]), 4)
     if period_ns is not None and abs(period - period_ns) > 1e-6:
         die(f"{run_id}: período {period:g} ns, esperado {period_ns:g} ns")
@@ -464,6 +541,7 @@ def dc_scenario(run_id, top, period_ns=None):
         "net_area": summary["net_area"],
         "timing": timing, "qor": qor, "hier": hier, "ff": ff,
         "library_sha256": status["library_sha256"],
+        "artifacts": artifacts,
         "drc": parse_drc(run / "constraints.rpt"),
     }
     if abs(timing["slack"] - out["wns_ns"]) > 0.01:
@@ -655,11 +733,17 @@ def main():
                 f"abortados={fm.get('aborted_points')})")
         if f"[FM] PASS: {top}" not in read_text(frun_fm / "fm.log").splitlines():
             die(f"{fm_ids[top]}: fm.log sem [FM] PASS")
+        for kind in ("netlist", "svf"):
+            if fm.get(f"{kind}_sha256") != d["dc_100ns"]["artifacts"][kind]:
+                die(f"{fm_ids[top]}: {kind} verificado difere do registrado em {dc100[top]}")
 
         d["gls"] = parse_gls(gls_run, top)
         gls = d["gls"]
         if gls["dc_run"] != dc100[top]:
             die(f"GLS {top}: simulou {gls['dc_run']}, esperado {dc100[top]}")
+        for kind in ("netlist", "sdf"):
+            if gls[f"{kind}_sha256"] != d["dc_100ns"]["artifacts"][kind]:
+                die(f"GLS {top}: {kind} simulado difere do registrado em {dc100[top]}")
         if abs(gls["clock_period_ns"] - d["dc_100ns"]["period_ns"]) > 1e-6:
             die(f"GLS {top}: relógio de {gls['clock_period_ns']:g} ns na simulação, "
                 f"netlist mapeada a {d['dc_100ns']['period_ns']:g} ns")
@@ -673,13 +757,14 @@ def main():
             die(f"GLS {top}: janela de {window_cycles:.2f} ciclos/op, RTL mede "
                 f"{d['lat']['total'][1]:.2f}; as janelas não são equivalentes")
 
-        d["power"] = parse_power(run_dir("syn/log", power_ids[top]))
+        d["power"] = parse_power(run_dir("syn/log", power_ids[top]), top)
         pw = d["power"]
         mismatch = [k for k, ok in (
             ("topo", pw["top"] == top),
             ("DC_RUN", pw["dc_run"] == dc100[top]),
             ("execução GLS", pw["gls_run"] == args.gls),
             ("hash do SAIF", pw["saif_sha256"] == gls["saif_sha256"]),
+            ("hash do DDC", pw["ddc_sha256"] == d["dc_100ns"]["artifacts"]["ddc"]),
             ("instância do SAIF", pw["saif_instance"] == gls["saif_instance"]),
             ("período", abs(pw["clock_period_ns"] - gls["clock_period_ns"]) < 1e-6))
             if not ok]
