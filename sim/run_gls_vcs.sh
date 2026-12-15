@@ -8,8 +8,10 @@
 #   DC_RUN_AEAD128  execução DC do ascon_aead128 (ex.: ascon_aead128.dc.Z6bre3)
 #   CELL_VERILOG    modelos Verilog das células da biblioteca (com specify)
 #   GLS_TOPS        subconjunto opcional: "ascon", "ascon_aead128" ou ambos
-# Saída: sim/work/gls.XXXXXX/<topo>/ (compile.log, simulation.log e
-# <topo>.saif) e status.tsv da suíte.
+# Saída: sim/work/gls.XXXXXX/<topo>/ (compile.log, simulation.log, <topo>.saif
+# e gls.tsv com DC_RUN, hashes da netlist, do SDF e do SAIF, instância,
+# período e janela) e status.tsv da suíte. O SAIF cobre só as janelas ativas
+# das operações (aceitação do init até end_tag_o), iguais nos dois topos.
 set -euo pipefail
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,6 +23,10 @@ if [[ -z "${CELL_VERILOG:-}" || ! -r "$CELL_VERILOG" ]]; then
 fi
 cell_verilog="$(cd "$(dirname "$CELL_VERILOG")" && pwd)/$(basename "$CELL_VERILOG")"
 gls_tops="${GLS_TOPS:-ascon ascon_aead128}"
+# Período fixo dos testbenches (CLK_HALF_PERIOD=50 em ascon_tb e no
+# testbench AEAD128); registrado em gls.tsv para a análise de potência.
+period_ns=100.0
+half_period_ns=50
 
 # Valida a execução DC de um topo e devolve o diretório da netlist.
 netlist_dir() {
@@ -45,21 +51,23 @@ done
 
 # Compila netlist + células + testbench + monitor SAIF e simula em out_dir.
 # Argumentos: topo, diretório da netlist, topo do testbench, instância do DUT,
-# número de operações e arquivos de testbench.
+# defines extras (ex.: +define+GLS_HAS_INIT_READY ou ""), número de operações
+# e arquivos de testbench.
 simulate_netlist() {
-  local top="$1" netlist="$2" tb_top="$3" dut="$4" operations="$5"
-  shift 5
+  local top="$1" netlist="$2" tb_top="$3" dut="$4" extra_define="$5" operations="$6"
+  shift 6
   local out_dir="$run_dir/$top"
   mkdir -p "$out_dir"
   vcs -full64 -sverilog -timescale=1ns/1ps \
     -top "$tb_top" -top gls_saif_monitor \
-    +define+CLK_HALF_PERIOD=50 \
+    "+define+CLK_HALF_PERIOD=$half_period_ns" \
     "+define+GLS_DUT=$dut" \
     "+define+GLS_DUT_NAME=\"$dut\"" \
     "+define+GLS_SDF=\"$netlist/${top}_mapped.sdf\"" \
     "+define+GLS_SAIF=\"$top.saif\"" \
+    ${extra_define:+"$extra_define"} \
     "+define+GLS_OPERATIONS=$operations" \
-    +define+GLS_PERIOD_NS=100.0 \
+    "+define+GLS_PERIOD_NS=$period_ns" \
     +incdir+sim \
     "$netlist/${top}_mapped.v" \
     -v "$cell_verilog" \
@@ -92,10 +100,57 @@ check_gls_window() {
   violations="$(grep -c 'Timing violation' "$log" || true)"
   echo "[GLS] TIMING_VIOLATIONS: $violations"
   [[ "$violations" == 0 ]]
+  write_gls_metadata "$top" "$dut" "$operations" "$violations"
+}
+
+# Registra a identidade da atividade medida, para que a potência e a energia
+# só combinem SAIF, netlist e período da mesma execução. Exige que a DURATION
+# do SAIF (unidade de TIMESCALE) seja igual à soma das janelas do monitor.
+write_gls_metadata() {
+  local top="$1" dut="$2" operations="$3" violations="$4"
+  local out_dir="$run_dir/$top" log="$run_dir/$top/simulation.log" dc_run netlist
+  case "$top" in
+    ascon) dc_run="$DC_RUN_ASCON"; netlist="$ascon_netlist_dir" ;;
+    ascon_aead128) dc_run="$DC_RUN_AEAD128"; netlist="$aead128_netlist_dir" ;;
+  esac
+  python3 - "$out_dir/$top.saif" "$log" > "$out_dir/saif_check.tsv" <<'PY'
+import re
+import sys
+
+saif = open(sys.argv[1]).read(4096)
+log = open(sys.argv[2]).read()
+scale = re.search(r"\(TIMESCALE\s+([0-9.]+)\s*(fs|ps|ns|us|ms|s)\)", saif)
+duration = re.search(r"\(DURATION\s+([0-9.eE+-]+)\)", saif)
+window = re.search(r"^\[GLS\] WINDOW_NS: ([0-9.]+)$", log, re.M)
+if not (scale and duration and window):
+    sys.exit("SAIF TIMESCALE/DURATION or WINDOW_NS missing")
+unit = {"fs": 1e-6, "ps": 1e-3, "ns": 1.0, "us": 1e3, "ms": 1e6, "s": 1e9}[scale.group(2)]
+duration_ns = float(duration.group(1)) * float(scale.group(1)) * unit
+window_ns = float(window.group(1))
+if abs(duration_ns - window_ns) > 0.01:
+    sys.exit(f"SAIF DURATION {duration_ns} ns differs from WINDOW_NS {window_ns} ns")
+print(f"saif_duration_ns\t{duration_ns:.3f}")
+print(f"window_ns\t{window_ns:.3f}")
+PY
+  {
+    printf 'top\t%s\n' "$top"
+    printf 'dc_run\t%s\n' "$dc_run"
+    printf 'netlist_sha256\t%s\n' "$(sha256sum "$netlist/${top}_mapped.v" | cut -d' ' -f1)"
+    printf 'sdf_sha256\t%s\n' "$(sha256sum "$netlist/${top}_mapped.sdf" | cut -d' ' -f1)"
+    printf 'saif\t%s\n' "$top.saif"
+    printf 'saif_sha256\t%s\n' "$(sha256sum "$out_dir/$top.saif" | cut -d' ' -f1)"
+    printf 'saif_instance\t%s\n' "${dut//./\/}"
+    printf 'clock_period_ns\t%s\n' "$period_ns"
+    printf 'operations\t%s\n' "$operations"
+    printf 'timing_violations\t%s\n' "$violations"
+    cat "$out_dir/saif_check.tsv"
+  } > "$out_dir/gls.tsv"
 }
 
 gls_ascon() {
-  simulate_netlist ascon "$ascon_netlist_dir" ascon_tb ascon_tb.dut 800 sim/tb/ascon_tb.sv
+  # O legado não tem init_ready: init_i só pulsa com a FSM ociosa.
+  simulate_netlist ascon "$ascon_netlist_dir" ascon_tb ascon_tb.dut \
+    "" 800 sim/tb/ascon_tb.sv
   local log="$run_dir/ascon/simulation.log"
   grep -Fxq '[TB] TESTS EXECUTED: 800' "$log"
   grep -Fxq '[TB] TESTS PASSED:   800' "$log"
@@ -120,7 +175,9 @@ gls_aead128() {
   grep -Fxq '[GLS_REFERENCE] CIPHER_BLOCKS: 1312' "$out_dir/reference.log"
   grep -Fxq '[GLS_REFERENCE] PASS' "$out_dir/reference.log"
   simulate_netlist ascon_aead128 "$aead128_netlist_dir" gls_ascon_aead128_tb \
-    gls_ascon_aead128_tb.dut 800 sim/tb/gls_ascon_aead128_tb.sv
+    gls_ascon_aead128_tb.dut \
+    +define+GLS_HAS_INIT_READY \
+    800 sim/tb/gls_ascon_aead128_tb.sv
   local log="$out_dir/simulation.log"
   grep -Fxq '[GLS] CASES: 800' "$log"
   grep -Fxq '[GLS] INITS: 800' "$log"
