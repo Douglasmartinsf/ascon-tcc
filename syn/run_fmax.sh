@@ -25,7 +25,8 @@
 #   FMAX_ESTIMATE_NS  estimativa explícita; tem precedência sobre a referência
 #   FMAX_JOBS         sínteses simultâneas por rodada (padrão 4)
 #   FMAX_STEP_NS      passo da grade grossa (padrão 0,5)
-#   FMAX_MAX_NS       teto da busca (padrão 100)
+#   FMAX_MAX_NS       teto da busca (padrão 100); é sempre medido antes de a
+#                     busca declarar que nenhum período atende setup
 # Resolução fixa de 0,1 ns. Saída em syn/log/<topo>.fmax.XXXXXX/.
 set -euo pipefail
 
@@ -151,8 +152,18 @@ round=1
 while :; do
   bracket
   if (( high == 0 )); then
-    (( start <= max_tenths )) || { echo "[FMAX] FAIL: no met point up to $(to_ns "$max_tenths") ns" >&2; exit 1; }
-    points=(); for (( k = 0; k < jobs; k++ )); do points+=($(( start + k * step ))); done
+    # Só desiste depois de medir o próprio teto: quando a janela da grade
+    # alcança ou ultrapassa FMAX_MAX_NS, o teto entra na rodada no lugar dos
+    # pontos acima dele.
+    if [[ -n "${point_run[$max_tenths]:-}" ]]; then
+      echo "[FMAX] FAIL: no met point up to $(to_ns "$max_tenths") ns" >&2
+      exit 1
+    fi
+    points=()
+    for (( k = 0; k < jobs; k++ )); do
+      if (( start + k * step >= max_tenths )); then points+=("$max_tenths"); break; fi
+      points+=($(( start + k * step )))
+    done
     run_round "coarse$round" "${points[@]}"
     start=$(( start + jobs * step ))
   elif (( high - low > step )); then
