@@ -7,6 +7,7 @@
 set -euo pipefail
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$project_dir/syn/lib/dc_run.sh"
 top_module="${TOP_MODULE:-}"
 case "$top_module" in
   ascon|ascon_aead128) ;;
@@ -24,11 +25,27 @@ if ! [[ "$gls_run" =~ ^gls\.[A-Za-z0-9_]+$ && -r "$gls_dir/gls.tsv" ]]; then
 fi
 gls_value() { awk -F'\t' -v k="$1" '$1 == k { print $2 }' "$gls_dir/gls.tsv"; }
 dc_run="$(gls_value dc_run)"
+clock_period_ns="$(gls_value clock_period_ns)"
 saif="$gls_dir/$(gls_value saif)"
+[[ "$(gls_value top)" == "$top_module" ]] || {
+  echo "gls.tsv describes '$(gls_value top)', not $top_module" >&2
+  exit 2
+}
 [[ "$(sha256sum "$saif" | cut -d' ' -f1)" == "$(gls_value saif_sha256)" ]] || {
   echo "SAIF differs from the hash recorded in gls.tsv" >&2
   exit 2
 }
+# A síntese precisa ter o período do relógio simulado e o DDC lido pelo DC
+# precisa ser o da síntese. A netlist e o SDF que a GLS simulou também têm de
+# ser os dessa síntese, para que a atividade corresponda ao DDC estimado.
+require_dc_run "$project_dir" "$top_module" "$dc_run" "$clock_period_ns" ddc || exit 2
+dc_status="$project_dir/syn/log/$dc_run/status.tsv"
+for kind in netlist sdf; do
+  [[ "$(gls_value "${kind}_sha256")" == "$(dc_status_value "$dc_status" "${kind}_sha256")" ]] || {
+    echo "GLS simulated a $kind different from the one recorded by $dc_run" >&2
+    exit 2
+  }
+done
 
 mkdir -p "$project_dir/syn/log"
 log_dir="$(mktemp -d "$project_dir/syn/log/${top_module}.power.XXXXXX")"
@@ -37,7 +54,7 @@ export TARGET_DB="$(cd "$(dirname "$TARGET_DB")" && pwd)/$(basename "$TARGET_DB"
 export DC_RUN="$dc_run"
 export SAIF="$saif"
 export SAIF_INSTANCE="$(gls_value saif_instance)"
-export CLOCK_PERIOD_NS="$(gls_value clock_period_ns)"
+export CLOCK_PERIOD_NS="$clock_period_ns"
 export POWER_RUN="${log_dir##*/}"
 echo "[POWER] Top: $top_module"
 echo "[POWER] Evidence: ${log_dir#"$project_dir/"}"

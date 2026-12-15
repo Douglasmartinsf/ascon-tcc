@@ -16,6 +16,7 @@ set -euo pipefail
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$project_dir/sim/lib/common.sh"
+source "$project_dir/syn/lib/dc_run.sh"
 
 if [[ -z "${CELL_VERILOG:-}" || ! -r "$CELL_VERILOG" ]]; then
   echo "CELL_VERILOG must name the readable cell Verilog models" >&2
@@ -28,17 +29,18 @@ gls_tops="${GLS_TOPS:-ascon ascon_aead128}"
 period_ns=100.0
 half_period_ns=50
 
-# Valida a execução DC de um topo e devolve o diretório da netlist.
+# Valida a execução DC de um topo antes de qualquer chamada ao VCS e devolve o
+# diretório da netlist. A síntese precisa ter o mesmo período do relógio dos
+# testbenches, e a netlist e o SDF precisam ter os hashes registrados pelo
+# run_dc.sh; assim uma netlist de 20 ns ou um arquivo alterado é recusado na
+# entrada.
 netlist_dir() {
-  local top="$1" dc_run="$2" dir
-  dir="$project_dir/syn/netlist/$dc_run"
-  if ! [[ "$dc_run" =~ ^[A-Za-z0-9_.-]+$ && "$dc_run" == "$top".dc.* &&
-          -r "$dir/${top}_mapped.v" && -r "$dir/${top}_mapped.sdf" ]] ||
-     ! grep -Fxq "[DC] PASS: $top" "$project_dir/syn/log/$dc_run/dc.log"; then
-    echo "DC run for $top must be an approved run with netlist and SDF: '$dc_run'" >&2
+  local top="$1" dc_run="$2"
+  require_dc_run "$project_dir" "$top" "$dc_run" "$period_ns" netlist sdf || {
+    echo "DC run for $top must be an approved $period_ns ns run with intact netlist and SDF: '$dc_run'" >&2
     exit 2
-  fi
-  echo "$dir"
+  }
+  echo "$project_dir/syn/netlist/$dc_run"
 }
 
 for top in $gls_tops; do

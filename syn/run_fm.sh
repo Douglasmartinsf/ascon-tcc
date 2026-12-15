@@ -10,6 +10,7 @@
 set -euo pipefail
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$project_dir/syn/lib/dc_run.sh"
 top_module="${TOP_MODULE:-ascon}"
 case "$top_module" in
   ascon|ascon_aead128) ;;
@@ -20,14 +21,10 @@ if [[ -z "${TARGET_DB:-}" || ! -r "$TARGET_DB" ]]; then
   exit 2
 fi
 dc_run="${DC_RUN:-}"
-if ! [[ "$dc_run" =~ ^[A-Za-z0-9_.-]+$ && "$dc_run" == "$top_module".dc.* &&
-        -r "$project_dir/syn/netlist/$dc_run/${top_module}_mapped.v" &&
-        -r "$project_dir/syn/mapped/$dc_run/${top_module}.svf" ]]; then
-  echo "DC_RUN must name a $top_module DC run with netlist and SVF" >&2
-  exit 2
-fi
-grep -Fxq "[DC] PASS: $top_module" "$project_dir/syn/log/$dc_run/dc.log" || {
-  echo "DC_RUN $dc_run did not pass" >&2
+# A netlist e o SVF lidos pelo Formality precisam ter os hashes registrados
+# pela síntese (syn/lib/dc_run.sh).
+require_dc_run "$project_dir" "$top_module" "$dc_run" "" netlist svf || {
+  echo "DC_RUN must name an approved $top_module DC run with intact netlist and SVF" >&2
   exit 2
 }
 
@@ -43,7 +40,13 @@ cd "$log_dir"
 
 fm_shell -f "$project_dir/syn/script/formality.tcl" > fm.log 2>&1 || true
 if [[ -f status.tsv ]]; then
-  printf 'library_sha256\t%s\n' "$(sha256sum "$TARGET_DB" | cut -d' ' -f1)" >> status.tsv
+  {
+    printf 'library_sha256\t%s\n' "$(sha256sum "$TARGET_DB" | cut -d' ' -f1)"
+    for kind in netlist svf; do
+      printf '%s_sha256\t%s\n' "$kind" \
+        "$(sha256sum "$(dc_artifact_path "$project_dir" "$top_module" "$dc_run" "$kind")" | cut -d' ' -f1)"
+    done
+  } >> status.tsv
 fi
 grep -Fxq "[FM] PASS: $top_module" fm.log || {
   echo "[FM] FAIL: see ${log_dir#"$project_dir/"}/fm.log" >&2

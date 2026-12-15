@@ -3,6 +3,7 @@
 set -euo pipefail
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$project_dir/syn/lib/dc_run.sh"
 top_module="${TOP_MODULE:-ascon}"
 case "$top_module" in
   ascon|ascon_aead128) ;;
@@ -43,5 +44,12 @@ for rule in max_transition max_capacitance; do
     }
     END { printf "%s_violations\t%d\n%s_worst_slack\t%s\n", rule, count, rule, count ? worst : 0 }
   ' constraints.rpt >> status.tsv
+done
+# Hashes dos artefatos produzidos, conferidos pelas etapas que os consomem
+# (syn/lib/dc_run.sh) e pelo coletor.
+for kind in netlist sdf ddc svf; do
+  artifact="$(dc_artifact_path "$project_dir" "$top_module" "$ASCON_SYN_RUN" "$kind")"
+  [[ -r "$artifact" ]] || { echo "[DC] FAIL: missing $kind ($artifact)" >&2; exit 1; }
+  printf '%s_sha256\t%s\n' "$kind" "$(sha256sum "$artifact" | cut -d' ' -f1)" >> status.tsv
 done
 cat status.tsv
