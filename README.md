@@ -46,3 +46,9 @@ Nas 800 operações curtas, o AEAD128 consumiu em média 4% mais ciclos. Em regi
 - [Simulação e cobertura](sim/README.md) e [síntese e equivalência](syn/README.md)
 - [Resultados](results/README.md) e [ensaios complementares](results/revisao-caps-5-6/RESUMO.md)
 - [Origem do projeto](third_party/README.md) e [referência em C](sim/reference/README.md)
+
+## Citação e atribuições
+
+Figueiró, Douglas Martins. *Implementação e avaliação de desempenho, área e energia de um núcleo Ascon-AEAD128 em hardware*. Universidade Federal de Santa Maria, 2026. [Metadados de citação](CITATION.cff) · [Histórico](CHANGELOG.md).
+
+Para reproduzir os resultados da monografia, cite a revisão `b6be288`. Para uma adaptação, informe o commit utilizado. A [licença dos vetores](sim/vectors/ascon-aead128/LICENSE) acompanha os KATs. Este repositório não declara uma licença geral para o conjunto do código.

@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "Ao usar este software, cite o autor e informe a revisão consultada."
+type: software
+title: "Implementação e avaliação de desempenho, área e energia de um núcleo Ascon-AEAD128 em hardware"
+authors:
+  - family-names: "Figueiró"
+    given-names: "Douglas Martins"
+    affiliation: "Universidade Federal de Santa Maria"
+repository-code: "https://github.com/Douglasmartinsf/ascon-tcc"
+keywords:
+  - Ascon-AEAD128
+  - SystemVerilog
+  - NIST SP 800-232
