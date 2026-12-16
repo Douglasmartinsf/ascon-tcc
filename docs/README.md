@@ -12,6 +12,5 @@
 - [Topo público Ascon-AEAD128](notas/integracao-topo-aead128.md): interface externa, KATs por portas públicas e seleção na síntese.
 - [Truncamento da etapa 6](notas/etapa-6-truncamento.md): comprimento capturado no init, prefixos de tag e regressões.
 - [Organização](notas/organizacao-projeto.md): caminhos e executores.
-- [Ferramentas](tools/README.md): geração dos documentos em [output](../output/README.md).
 
-`monografia/` reúne capítulos e figuras. Resultados de verificação ficam em `results/`; intermediários ficam em `tmp/`.
+Os [resultados](../results/README.md) incluem os relatórios de simulação e síntese. Os geradores administrativos e seus documentos permanecem no [histórico](https://github.com/Douglasmartinsf/ascon-tcc/tree/b6be288/output).

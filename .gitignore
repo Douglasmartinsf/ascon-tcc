@@ -62,7 +62,7 @@ syn/unmapped/*
 # Cadernos
 .ipynb_checkpoints/
 
-# Documentation build scratch (sources live in docs/tools/)
+# Intermediários locais
 /tmp/
 
 # Accidental Fusion Compiler outputs at the project root
