@@ -1,0 +1,53 @@
+top,item,causa,flip_flops,area_um2,fonte
+ascon_aead128,topo/tag_bytes_s_reg,interface,5,35.580160,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,topo: truncamento de etiqueta,interface,0,344.619340,syn/log/ascon_aead128.dc.KIpjgJ/area.rpt
+ascon_aead128,controlador/ad_seen_s_reg,algoritmo,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/block_done_o_reg,interface,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/bytes_s_reg,interface,5,35.580160,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/cipher_bytes_o_reg,interface,5,35.580160,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/cipher_o_reg,interface,128,910.852096,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/cipher_valid_o_reg,interface,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/data_s_reg,interface,128,910.852096,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/end_associate_o_reg,interface,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/end_cipher_o_reg,interface,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/end_initialisation_o_reg,interface,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/end_tag_o_reg,interface,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/extra_padding_s_reg,interface,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/key_s_reg,interface,128,910.852096,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/last_s_reg,interface,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/phase_s_reg,interface,4,28.464128,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/pt_s_reg,algoritmo,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/pt_seen_s_reg,algoritmo,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,controlador/tag_o_reg,interface,128,910.852096,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,"controlador: controle compartilhado, handshake e preenchimento",interface,0,4641.432016,syn/log/ascon_aead128.dc.KIpjgJ/area.rpt
+ascon_aead128,dp_local/busy_o_reg,microarquitetura,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,dp_local/completion_pending_s_reg,microarquitetura,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,dp_local/done_o_reg,microarquitetura,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,dp_local/state_s_reg,microarquitetura,320,2277.130240,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,"dp_local: absorção de 128 bits, XOR e controle local",algoritmo,0,2083.726764,syn/log/ascon_aead128.dc.KIpjgJ/area.rpt
+ascon_aead128,dp_perm/busy_o_reg,microarquitetura,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,dp_perm/done_o_reg,microarquitetura,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,dp_perm/state_o_reg,microarquitetura,320,2277.130240,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,dp_perm: controle local da permutação de processamento,microarquitetura,0,1225.228296,syn/log/ascon_aead128.dc.KIpjgJ/area.rpt
+ascon_aead128,dp_counter/round_o_reg,microarquitetura,4,28.464128,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,dp_counter: contador de rodadas do processamento,microarquitetura,0,35.071872,syn/log/ascon_aead128.dc.KIpjgJ/area.rpt
+ascon_aead128,dp_pc,algoritmo,0,669.161200,syn/log/ascon_aead128.dc.KIpjgJ/area.rpt
+ascon_aead128,dp_ps,algoritmo,0,2634.965000,syn/log/ascon_aead128.dc.KIpjgJ/area.rpt
+ascon_aead128,dp_pl,algoritmo,0,1545.195500,syn/log/ascon_aead128.dc.KIpjgJ/area.rpt
+ascon_aead128,init_local/busy_o_reg,microarquitetura,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,init_local/done_o_reg,microarquitetura,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,init_local/key_s_reg,microarquitetura,128,910.852096,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,init_local/state_o_reg,microarquitetura,320,2277.130240,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,"init_local: IV, XOR e controle do inicializador dedicado",microarquitetura,0,1670.234500,syn/log/ascon_aead128.dc.KIpjgJ/area.rpt
+ascon_aead128,init_perm/busy_o_reg,microarquitetura,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,init_perm/done_o_reg,microarquitetura,1,7.116032,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,init_perm/state_o_reg,microarquitetura,320,2277.130240,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,init_perm: controle local da segunda permutação,microarquitetura,0,1173.382896,syn/log/ascon_aead128.dc.KIpjgJ/area.rpt
+ascon_aead128,init_counter/round_o_reg,microarquitetura,4,28.464128,syn/netlist/ascon_aead128.dc.KIpjgJ/ascon_aead128_mapped.v
+ascon_aead128,init_counter: contador de rodadas da segunda permutação,microarquitetura,0,28.718272,syn/log/ascon_aead128.dc.KIpjgJ/area.rpt
+ascon_aead128,init_pc,microarquitetura,0,669.161200,syn/log/ascon_aead128.dc.KIpjgJ/area.rpt
+ascon_aead128,init_ps,microarquitetura,0,2634.965000,syn/log/ascon_aead128.dc.KIpjgJ/area.rpt
+ascon_aead128,init_pl,microarquitetura,0,1545.195500,syn/log/ascon_aead128.dc.KIpjgJ/area.rpt
+ascon_aead128,controlador: separação de domínio e XOR de chave final,algoritmo,0,,src/ascon_aead128_controller.sv:90–101 (área no combinado do controlador)
+ascon,estimativa: captura de chave e nonce,interface,256,1821.704192,syn/log/ascon.dc.1q9KM1/reference.rpt
+ascon,estimativa: preenchimento combinacional de bloco de 64 bits,interface,0,221.359424,syn/log/ascon.dc.1q9KM1/reference.rpt
