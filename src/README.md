@@ -19,7 +19,7 @@ A suíte M1 verifica diretamente os estados e o controle das primitivas da etapa
 
 Inicialização, AD, PT, ciphertext, finalização e tag estão integrados no controlador padronizado. M2 é verificado nesse módulo e pelas portas públicas de `ascon_aead128`. O topo legado permanece separado.
 
-`ascon_aead128_datapath` carrega estados de 320 bits, absorve dados de 128 bits nas palavras 0/1 e executa p[8] ou p[12] conforme `use_p12_i`. Possui controle de pausa e sinais ready/busy/done; ainda não está ligado ao topo. O [contrato](../docs/notas/etapa-3-datapath.md) descreve comandos e latência. A verificação direta de p[8] é executada por `./sim/run_datapath_vcs.sh`.
+`ascon_aead128_datapath` carrega estados de 320 bits, absorve dados de 128 bits nas palavras 0/1 e executa p[8] ou p[12] conforme `use_p12_i`. Possui controle de pausa e sinais ready/busy/done; é instanciado pelo controlador do topo `ascon_aead128`. O [contrato](../docs/notas/etapa-3-datapath.md) descreve comandos e latência. A verificação direta de p[8] é executada por `./sim/run_datapath_vcs.sh`.
 
 `ascon_aead128_controller` conecta inicialização e datapath e processa AD por valid/ready, comprimento e last. Executa absorção, padding, p[8] e separação de domínio; AD vazio não executa p[8]. Seu reset é interno ativo baixo. `./sim/run_controller_vcs.sh` preserva a regressão de blocos completos sem last; `./sim/run_ad_vcs.sh` verifica a fase completa de AD. O [contrato atual](../docs/notas/etapa-4-ad.md) descreve interface e limites.
 

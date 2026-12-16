@@ -1,8 +1,15 @@
 # Documentação
 
-- [Cronograma](cronograma-migracao-ascon-sp800-232.md): etapas e critérios de aceitação.
+## Consulta rápida
+
+- [Interface atual e exemplo de transação](interface.md)
+- [Revisão das simulações com atrasos](notas/etapa-7-revisao-gls.md)
+
+## Histórico técnico
+
+- [Cronograma histórico](cronograma-migracao-ascon-sp800-232.md): etapas e critérios de aceitação.
 - [Requisitos](notas/etapa-1-requisitos.md): diferenças entre v1.2 e Ascon-AEAD128.
-- [Interface](notas/etapa-1-interface.md): ordem de bytes e protocolo futuro.
+- [Interface](notas/etapa-1-interface.md): proposta inicial de protocolo e ordem de bytes.
 - [Permutação e inicialização](notas/etapa-2-primitiva-inicializacao.md): contratos dos módulos padronizados.
 - [Datapath de 128 bits e p[8]](notas/etapa-3-datapath.md): comandos, pausas e verificação direta.
 - [Controlador integrado da etapa 3](notas/etapa-3-controlador.md): inicialização, handshake de blocos completos e verificação contra o trace C.
