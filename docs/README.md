@@ -2,6 +2,7 @@
 
 ## Consulta rápida
 
+- [Como reproduzir os experimentos](reproducao.md)
 - [Interface atual e exemplo de transação](interface.md)
 - [Revisão das simulações com atrasos](notas/etapa-7-revisao-gls.md)
 

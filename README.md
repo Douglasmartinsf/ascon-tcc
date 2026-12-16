@@ -1,6 +1,6 @@
 # Implementação e avaliação de desempenho, área e energia de um núcleo Ascon-AEAD128 em hardware
 
-**Douglas Martins Figueiró** · Engenharia de Computação · Universidade Federal de Santa Maria · 2026  
+**Douglas Martins Figueiró** · Engenharia de Computação · Universidade Federal de Santa Maria · 2026
 Orientação do Prof. Dr. Mateus Beck Rutzig
 
 Este trabalho compara duas implementações em SystemVerilog. O núcleo de referência deriva do [ASCON_SPI de Lorenzo Moreira Donatti](https://github.com/LorenzoDonatti/ASCON_SPI/tree/77bb7b26ffa43d88790514d17318e47957c5edec). A migração para o NIST SP 800-232 altera o processamento dos blocos, a representação dos bytes e o protocolo de controle.
@@ -19,7 +19,7 @@ python3 sim/tools/test_stage1.py
 ./sim/run_reference.sh
 ```
 
-Com Synopsys VCS, execute `./sim/run_stage6_truncation.sh` para incluir as regressões anteriores e os 13 tamanhos de tag. Consulte o [guia de reprodução](docs/README.md) para os demais fluxos.
+Com Synopsys VCS, execute `./sim/run_stage6_truncation.sh` para incluir as regressões anteriores e os 13 tamanhos de tag. Consulte o [guia de reprodução](docs/reproducao.md) para os demais fluxos.
 
 ## Resultados do conjunto comum
 
@@ -34,6 +34,7 @@ Nas 800 operações curtas, o AEAD128 consumiu em média 4% mais ciclos. Em regi
 | Potência dinâmica (µW) | 43,85 | 75,08 |
 | Potência de fuga (µW) | 71,52 | 258,44 |
 | Potência total (µW) | 115,37 | 333,52 |
+| Energia total por operação (pJ) | 727,6 | 2.186,2 |
 
 [Comparação pela regra comum de envio](results/synthesis/ppa-regra-comum.md) a 10 MHz, SAED32 HVT, canto lento, 0,75 V e 125 °C. A potência é estimada com atividade das netlists nas janelas ativas. A tag tem 16 bytes. O hardware implementa cifração. Decifração e mascaramento do nonce ficam fora do escopo.
 
