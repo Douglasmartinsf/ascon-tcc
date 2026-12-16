@@ -86,7 +86,8 @@ Os números abaixo vêm de `results/synthesis/ppa.csv`, gerado por
 | Área a 20 ns | 14 078,6 µm² (+4,5 %) | 34 822,3 µm² (−0,2 %) | 2,47× |
 | Menor período medido com WNS ≥ 0 (fmax) | 17,9 ns, 55,87 MHz | 12,2 ns, 81,97 MHz | 1,47× |
 | Área nesse ponto | 16 726,7 µm² (+24,2 %) | 42 668,5 µm² (+22,3 %) | 2,55× |
-| Latência total média (800 pares) | 64,64 ciclos | 65,53 ciclos | 1,01× |
+| Latência total média (800 pares, testbench legado) | 64,64 ciclos | 65,53 ciclos | 1,01× |
+| Latência total média (800 pares, regra comum) | 63,02 ciclos | 65,53 ciclos | 1,04× |
 | Vazão em regime na fmax | 446,9 Mbit/s | 807,1 Mbit/s | 1,81× |
 | Vazão em regime por área na fmax | 67,9 Mbit/s/kGE | 48,1 Mbit/s/kGE | 0,71× |
 | Potência a 10 MHz: total / dinâmica / fuga | 113,36 / 41,88 / 71,49 µW | 333,52 / 75,08 / 258,44 µW | 2,94× / 1,79× / 3,62× |
@@ -168,11 +169,15 @@ tem violações de capacitância.
 
 ### Latência e vazão
 
-Ver [latencia.md](../simulation/latencia.md). No conjunto comum, a
-latência média é praticamente igual: o AEAD128 gasta mais na
+Ver [latencia.md](../simulation/latencia.md). Com a regra comum (cada
+item apresentado o mais cedo possível no protocolo de cada topo), a
+latência média é de 63,02 ciclos no v1.2 e 65,53 no AEAD128, cerca de
+4 % a mais. Com o protocolo do testbench legado, o v1.2 sobe para 64,64
+ciclos, e as médias ficam praticamente iguais. O AEAD128 gasta mais na
 inicialização (15 contra 13 ciclos) e na finalização (18 contra 14), e
 menos na fase de PT. A vantagem aparece em regime permanente (9,85 contra
-8 bits/ciclo) e, sobretudo, pela fmax maior.
+8 bits/ciclo) e, sobretudo, pela fmax maior. As linhas desta seção que
+vêm de `ppa.csv` usam a latência do testbench legado, a mesma do GLS.
 
 ### Potência e energia
 
@@ -192,8 +197,14 @@ PT) do conjunto comum, com 13 200 bytes de AD e 16 000 de PT.
   que o testbench legado aplica entre vetores não entra na medida.
 - As janelas são equivalentes nos dois núcleos e batem com o RTL: 64,69
   ciclos por operação no v1.2 (RTL: 64,64) e 65,55 no AEAD128 (RTL:
-  65,53). A pequena diferença vem da borda de início, contada na aceitação
-  do init.
+  65,53). A janela começa na mesma borda contada no RTL; a diferença vem
+  do fim. Na netlist com SDF, `end_tag_o` sobe com o atraso de propagação
+  após a borda de relógio, cerca de 4,9 ns no v1.2 e 2,0 ns no AEAD128 em
+  média, e a janela termina nessa subida, entre bordas.
+- O GLS e a potência usam o protocolo do testbench legado no v1.2, que
+  espera `end_associate_o` entre blocos de AD. Com a regra comum de
+  `latencia.md`, as operações do v1.2 seriam cerca de 2,5 % mais curtas;
+  a energia correspondente exigiria nova simulação com SAIF.
 - Energia por operação = potência × soma das janelas / 800. A versão
   anterior deste relatório trazia também uma estimativa pelos ciclos do
   RTL, que combinava potência medida com reset e tempo sem reset. Ela foi
