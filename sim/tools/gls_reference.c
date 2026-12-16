@@ -17,8 +17,10 @@
 #include "crypto_aead.h"
 #include "word.h"
 
+#ifndef VECTOR_COUNT
 #define VECTOR_COUNT 800
-#define MAX_BYTES 256
+#endif
+#define MAX_BYTES 1024
 
 static int parse_hex(const char *text, uint8_t *bytes, int expected) {
   if (!strcmp(text, "-")) return expected == 0 ? 0 : -1;
@@ -50,7 +52,7 @@ int main(int argc, char **argv) {
   for (int sample = 0; sample < total; ++sample) {
     int count, alen, plen;
     uint8_t key[16], nonce[16], ad[MAX_BYTES], pt[MAX_BYTES], output[MAX_BYTES + 16];
-    if (fscanf(in, "%d %d %d %63s %63s %513s %513s", &count, &alen, &plen, key_hex,
+    if (fscanf(in, "%d %d %d %63s %63s %2049s %2049s", &count, &alen, &plen, key_hex,
                nonce_hex, ad_hex, pt_hex) != 7 ||
         alen < 0 || alen > MAX_BYTES || plen < 0 || plen > MAX_BYTES ||
         parse_hex(key_hex, key, 16) || parse_hex(nonce_hex, nonce, 16) ||

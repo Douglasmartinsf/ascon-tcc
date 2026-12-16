@@ -110,8 +110,11 @@ item seguinte.
   latência fixa da FSM para apresentar o AD em `end_da`; um produtor que
   só observe as portas e espere `end_associate_o` perde um ciclo por bloco
   de AD após o primeiro, como no testbench original.
-- A simulação das netlists (GLS) e a potência usam o testbench original do
-  legado; suas janelas correspondem à medição original (64,69 ciclos).
+- A GLS de referência do legado (`gls.7MmNB2`) usa a regra comum de envio
+  e registra 63,06 períodos por operação nas janelas SAIF. Os 64,69 períodos
+  correspondem à execução anterior, com espera por `end_associate_o`.
+  A [comparação de PPA](../synthesis/ppa-regra-comum.md) registra as execuções
+  para ambos os núcleos.
 - Medição em RTL, sem pausas e com reset entre casos. Frequência e
   potência estão em `results/synthesis/etapa-ppa.md`.
 

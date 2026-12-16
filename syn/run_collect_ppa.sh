@@ -17,6 +17,19 @@ set -euo pipefail
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$project_dir"
 
+legacy_power=ascon.power.2uHCFB
+latency=latency.NC23Il
+common_args=()
+case "${PPA_COMMON_RULE:-0}" in
+  0) ;;
+  1)
+    legacy_power=ascon.power.WobbN1
+    latency=latency.jyl2CP
+    common_args+=(--gls-ascon-comum gls.7MmNB2)
+    ;;
+  *) echo "PPA_COMMON_RULE deve ser 0 ou 1" >&2; exit 2 ;;
+esac
+
 exec python3 syn/tools/collect_ppa.py \
   --dc-100 ascon=ascon.dc.1q9KM1 \
   --dc-100 ascon_aead128=ascon_aead128.dc.KIpjgJ \
@@ -26,8 +39,9 @@ exec python3 syn/tools/collect_ppa.py \
   --fmax ascon_aead128=ascon_aead128.fmax.z022vm \
   --fm ascon=ascon.fm.gh80X1 \
   --fm ascon_aead128=ascon_aead128.fm.y3oiWp \
-  --power ascon=ascon.power.2uHCFB \
+  --power "ascon=$legacy_power" \
   --power ascon_aead128=ascon_aead128.power.GbruMF \
   --gls gls.Z6eF7U \
-  --latency latency.NC23Il \
+  --latency "$latency" \
+  "${common_args[@]}" \
   "$@"

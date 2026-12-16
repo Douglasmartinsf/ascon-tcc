@@ -16,6 +16,9 @@ com modelos menores, até `ForQA`, nos submódulos pequenos. Os modelos de
 fio são estimativas estatísticas, e os dois topos não usam o mesmo modelo
 de topo, o que entra nos limites da comparação.
 
+A equivalência formal usa Formality `X-2025.06-SP5`. A simulação RTL e
+GLS usa VCS `X-2025.06-SP2-5_Full64`.
+
 Os dois topos usam o mesmo `ascon.sdc` canônico e as mesmas opções:
 `compile_ultra -no_autoungroup`, sem clock gating nem retiming. O SDC
 passou a aceitar `CLOCK_PERIOD_NS`, que muda apenas o período (padrão
@@ -67,8 +70,8 @@ rejeitadas sem gravar saída (19 casos, incluindo a potência dinâmica
 editada no `status.tsv`).
 
 As etapas que consomem uma síntese aplicam as mesmas verificações antes de
-chamar a ferramenta (`syn/lib/dc_run.sh`). A simulação da netlist recusa
-sínteses com período diferente dos 100 ns dos testbenches; a potência
+chamar a ferramenta (`syn/lib/dc_run.sh`). A simulação da netlist exige
+o mesmo período na síntese e no relógio dos testbenches. A potência
 recusa síntese de outro período, `.ddc` alterado ou SAIF de outra netlist;
 o Formality recusa netlist ou SVF alterados. Nove casos desse tipo
 terminaram com retorno 2 sem executar VCS, DC ou Formality.
@@ -76,7 +79,7 @@ terminaram com retorno 2 sem executar VCS, DC ou Formality.
 ## Resultados
 
 Os números abaixo vêm de `results/synthesis/ppa.csv`, gerado por
-`./syn/run_collect_ppa.sh`. As tabelas LaTeX prontas estão em
+`PPA_COMMON_RULE=1 ./syn/run_collect_ppa.sh`. As tabelas LaTeX prontas estão em
 `results/synthesis/tabelas/`.
 
 | Métrica | v1.2 | AEAD128 | AEAD128/v1.2 |
@@ -90,9 +93,9 @@ Os números abaixo vêm de `results/synthesis/ppa.csv`, gerado por
 | Latência total média (800 pares, regra comum) | 63,02 ciclos | 65,53 ciclos | 1,04× |
 | Vazão em regime na fmax | 446,9 Mbit/s | 807,1 Mbit/s | 1,81× |
 | Vazão em regime por área na fmax | 67,9 Mbit/s/kGE | 48,1 Mbit/s/kGE | 0,71× |
-| Potência a 10 MHz: total / dinâmica / fuga | 113,36 / 41,88 / 71,49 µW | 333,52 / 75,08 / 258,44 µW | 2,94× / 1,79× / 3,62× |
-| Energia por operação (janelas ativas): total / dinâmica | 733,3 / 270,9 pJ | 2186,2 / 492,1 pJ | 2,98× / 1,82× |
-| Energia por bit de PT (janelas ativas) | 4,58 pJ/bit | 13,66 pJ/bit | 2,98× |
+| Potência a 10 MHz: total / dinâmica / fuga | 115,37 / 43,85 / 71,52 µW | 333,52 / 75,08 / 258,44 µW | 2,89× / 1,71× / 3,61× |
+| Energia por operação (janelas ativas): total / dinâmica | 727,6 / 276,5 pJ | 2186,2 / 492,1 pJ | 3,00× / 1,78× |
+| Energia por bit de PT (janelas ativas) | 4,55 pJ/bit | 13,66 pJ/bit | 3,00× |
 
 ### Área
 
@@ -176,8 +179,9 @@ latência média é de 63,02 ciclos no v1.2 e 65,53 no AEAD128, cerca de
 ciclos, e as médias ficam praticamente iguais. O AEAD128 gasta mais na
 inicialização (15 contra 13 ciclos) e na finalização (18 contra 14), e
 menos na fase de PT. A vantagem aparece em regime permanente (9,85 contra
-8 bits/ciclo) e, sobretudo, pela fmax maior. As linhas desta seção que
-vêm de `ppa.csv` usam a latência do testbench legado, a mesma do GLS.
+8 bits/ciclo). A vazão na frequência de menor período é uma projeção que
+usa o resultado de setup da síntese lógica. A latência e o SAIF publicados
+em `ppa.csv` usam a regra comum de envio.
 
 ### Potência e energia
 
@@ -186,25 +190,24 @@ netlists de 100 ns, com a atividade SAIF da simulação da netlist e o
 clock de 100 ns. A carga é a mesma nos dois núcleos: os 800 pares (AD,
 PT) do conjunto comum, com 13 200 bytes de AD e 16 000 de PT.
 
-- A fuga domina a 10 MHz no canto ss/125 °C: 63 % no v1.2 e 77 % no
+- A fuga domina a 10 MHz no canto ss/125 °C: 62 % no v1.2 e 77 % no
   AEAD128. Os registradores respondem por 233 dos 334 µW do AEAD128, e a
   rede de relógio custa 58,5 contra 15,5 µW (3,77×, a razão dos
   flip-flops). A potência de chaveamento do AEAD128 é menor (6,14 contra
-  8,26 µW). Clock gating dos registradores ociosos é trabalho futuro.
+  8,90 µW). Clock gating dos registradores ociosos é trabalho futuro.
 - O SAIF cobre só as janelas ativas de cada operação, da borda que aceita
   a inicialização até `end_tag_o`. Entre operações, a contagem fica
   suspensa, e a `DURATION` do SAIF é a soma das janelas. Assim, o reset
   que o testbench legado aplica entre vetores não entra na medida.
-- As janelas são equivalentes nos dois núcleos e batem com o RTL: 64,69
-  ciclos por operação no v1.2 (RTL: 64,64) e 65,55 no AEAD128 (RTL:
+- As janelas seguem a mesma definição nos dois núcleos: 63,06
+  ciclos por operação no v1.2 (RTL: 63,02) e 65,55 no AEAD128 (RTL:
   65,53). A janela começa na mesma borda contada no RTL; a diferença vem
   do fim. Na netlist com SDF, `end_tag_o` sobe com o atraso de propagação
   após a borda de relógio, cerca de 4,9 ns no v1.2 e 2,0 ns no AEAD128 em
   média, e a janela termina nessa subida, entre bordas.
-- O GLS e a potência usam o protocolo do testbench legado no v1.2, que
-  espera `end_associate_o` entre blocos de AD. Com a regra comum de
-  `latencia.md`, as operações do v1.2 seriam cerca de 2,5 % mais curtas;
-  a energia correspondente exigiria nova simulação com SAIF.
+- A GLS de referência do v1.2 usa intervalo fixo de sete ciclos entre
+  blocos intermediários de DA. A política anterior esperava o sinal de
+  conclusão e produziu 64,69 ciclos por operação nas janelas SAIF.
 - Energia por operação = potência × soma das janelas / 800. A versão
   anterior deste relatório trazia também uma estimativa pelos ciclos do
   RTL, que combinava potência medida com reset e tempo sem reset. Ela foi
@@ -214,12 +217,9 @@ PT) do conjunto comum, com 13 200 bytes de AD e 16 000 de PT.
   e a net de cima, com taxas diferentes no SAIF. O DC usa a maior taxa, de
   modo que a potência dinâmica é uma estimativa conservadora nos dois
   núcleos.
-- A energia dinâmica por operação não depende da frequência; a parcela de
-  fuga escala com o tempo de execução. Com as netlists de 100 ns, a fuga
-  por operação no ponto de fmax cairia para cerca de 82,7 pJ (v1.2) e
-  206,6 pJ (AEAD128). Somando a energia dinâmica, ficam cerca de 354 contra
-  699 pJ por operação (≈ 1,98×). É uma extrapolação, porque as netlists no
-  ponto de fmax são 22 a 24 % maiores.
+- A frequência altera a duração da operação e, portanto, a energia de
+  fuga. As estimativas por frequência e perfil de carga estão nos
+  [ensaios complementares](../revisao-caps-5-6/RESUMO.md).
 
 ## Limites
 
@@ -256,9 +256,9 @@ a ler o valor do `power.rpt` e não do `status.tsv` arredondado.
 | DC a 20 ns | `syn/log/ascon.dc.KmqvN9`, `syn/log/ascon_aead128.dc.xyTWuT` |
 | Fmax | `syn/log/ascon.fmax.UGaR39` (ponto `ascon.dc.4a67sK`), `syn/log/ascon_aead128.fmax.z022vm` (ponto `ascon_aead128.dc.hjsdiQ`) |
 | Formality | `syn/log/ascon.fm.gh80X1`, `syn/log/ascon_aead128.fm.y3oiWp` |
-| Simulação da netlist e SAIF | `sim/work/gls.Z6eF7U` |
-| Potência | `syn/log/ascon.power.2uHCFB`, `syn/log/ascon_aead128.power.GbruMF` |
-| Latência | `sim/work/latency.NC23Il` |
+| Simulação da netlist e SAIF | `sim/work/gls.7MmNB2` (v1.2), `sim/work/gls.Z6eF7U` (AEAD128) |
+| Potência | `syn/log/ascon.power.WobbN1`, `syn/log/ascon_aead128.power.GbruMF` |
+| Latência | `sim/work/latency.jyl2CP` |
 
 `results/synthesis/ppa_fontes.tsv` registra o SHA-256 de cada relatório e
 artefato (netlist, SDF, `.ddc` e SVF) lido pelo coletor. Esses diretórios não são versionados. Para reproduzir

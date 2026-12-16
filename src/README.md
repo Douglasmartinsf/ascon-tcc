@@ -30,3 +30,5 @@ Após PT, `finalisation_i` com `finalisation_ready_o` inicia os XORs da chave ca
 `ascon_aead128` adapta reset ativo alto e `en_reg_ascon_i` ao controlador, preservando latências e handshakes. Não expõe o estado interno. `./sim/run_top_vcs.sh` verifica apenas suas portas públicas. O [contrato externo](../docs/notas/integracao-topo-aead128.md) documenta uso e seleção na síntese.
 
 O topo também captura `tag_truncate_i`/`tag_bytes_i` no init. O padrão é 128 bits; habilitado, publica prefixos de 4–16 bytes com comprimento em `tag_bytes_o`, zerando os bytes altos. Configurações inválidas não aceitam init nem comandos simultâneos. O controlador e o datapath continuam calculando a tag completa sem alterações. O [contrato de truncamento](../docs/notas/etapa-6-truncamento.md) define captura, política por chave e limites.
+
+A etapa 7 caracteriza os dois topos com os [ensaios de latência, GLS e síntese](../results/revisao-caps-5-6/RESUMO.md).

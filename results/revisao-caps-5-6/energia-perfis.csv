@@ -1,0 +1,7 @@
+top,perfil,bytes_da,bytes_tc,operacoes,ciclos_op,p_total_uW,p_dinamica_uW,energia_pJ_op,energia_pJ_bit_tc,gls_run,power_run
+ascon,curto,13200,16000,800,63.06407,115.36770,43.84890,727.55567,4.54722,gls.tAIcfq,ascon.power.iyGXxY
+ascon_aead128,curto,13200,16000,800,,,,,,gls.tAIcfq,
+ascon,da16_tc1024,16,1024,1,1073.04907,114.69820,42.13900,12307.67968,1.50240,gls.VjOCp0,ascon.power.xw16BF
+ascon_aead128,da16_tc1024,16,1024,1,892.01953,344.37240,73.80870,30718.69064,3.74984,gls.VjOCp0,ascon_aead128.power.OtDl2j
+ascon,da1024_tc1024,1024,1024,1,1955.04907,118.65010,46.79190,23196.67677,2.83163,gls.8glR7f,ascon.power.DGCgKX
+ascon_aead128,da1024_tc1024,1024,1024,1,1711.01953,335.78340,73.43320,57453.19552,7.01333,gls.8glR7f,ascon_aead128.power.0ZDQyj

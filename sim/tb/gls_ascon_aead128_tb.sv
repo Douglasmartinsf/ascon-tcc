@@ -6,16 +6,16 @@
 // bytes, enable sempre ativo e nenhuma pausa: cada transferência é apresentada
 // logo após a anterior ser aceita e o DUT a aceita quando ready sobe.
 //
-// Só portas públicas são usadas. Entradas mudam na borda de descida; o
-// handshake é amostrado 1 ns antes da borda de subida e as saídas na borda de
-// descida, quando os atrasos SDF já se acomodaram.
+// Só portas públicas são usadas. Entradas mudam na descida ou, com
+// GLS_STIMULUS_SDC, 1 ns após a subida. O handshake é amostrado 1 ns antes
+// da subida e as saídas na descida.
 module gls_ascon_aead128_tb;
 
 `ifndef CLK_HALF_PERIOD
   `define CLK_HALF_PERIOD 50
 `endif
   localparam realtime HALF_PERIOD = `CLK_HALF_PERIOD * 1ns;
-  localparam int VECTOR_COUNT = 800;
+  localparam int VECTOR_COUNT = `GLS_OPERATIONS;
 
   logic         clock_i = 1'b0;
   logic         resetb_i = 1'b1;
@@ -53,7 +53,8 @@ module gls_ascon_aead128_tb;
   int           expected_bytes_q[$];
   bit           checking = 1'b0;
   int cases = 0, tags = 0, cipher_blocks = 0, transfers = 0, inits = 0;
-  int ad_ends = 0, pt_ends = 0, failures = 0;
+  int ad_ends = 0, pt_ends = 0, failures = 0, operations_ok = 0;
+  int operation_failures = 0;
 
   task automatic fail(input string message);
     failures++;
@@ -94,6 +95,8 @@ module gls_ascon_aead128_tb;
           expected = expected_tag_q.pop_front();
           if (tag_o !== expected || tag_bytes_o !== 5'd16)
             fail($sformatf("tag %032h/%0d, expected %032h/16", tag_o, tag_bytes_o, expected));
+          if (failures == operation_failures) operations_ok++;
+          operation_failures = failures;
           tags++;
         end
       end
@@ -101,22 +104,43 @@ module gls_ascon_aead128_tb;
   end
 
   // Mantém as entradas aplicadas até o DUT aceitá-las: o ready é amostrado
-  // 1 ns antes da borda de subida e a função retorna na descida seguinte.
+  // 1 ns antes da borda de subida e a função retorna no próximo instante
+  // permitido para aplicar entradas.
   typedef enum {ACCEPT_INIT, ACCEPT_DATA, ACCEPT_FINAL} accept_t;
+  task automatic next_drive();
+`ifdef GLS_STIMULUS_SDC
+    @(posedge clock_i);
+    #1ns;
+`else
+    @(negedge clock_i);
+`endif
+  endtask
+
   task automatic wait_accept(input accept_t kind);
     bit accepted;
     int cycles;
     cycles = 0;
     do begin
+`ifdef GLS_STIMULUS_SDC
+      #(2 * HALF_PERIOD - 2ns);
+`else
       #(HALF_PERIOD - 1ns);
+`endif
       case (kind)
         ACCEPT_INIT:  accepted = init_ready_o === 1'b1;
         ACCEPT_DATA:  accepted = data_ready_o === 1'b1;
         ACCEPT_FINAL: accepted = finalisation_ready_o === 1'b1;
       endcase
-      @(negedge clock_i);
+      next_drive();
       if (++cycles > 1000) $fatal(1, "[GLS] handshake timeout");
     end while (!accepted);
+  endtask
+
+  task automatic reset_dut();
+    repeat (3) @(posedge clock_i);
+    @(negedge clock_i);
+    resetb_i = 1'b0;
+    repeat (2) @(posedge clock_i);
   endtask
 
   task automatic idle_inputs();
@@ -134,8 +158,20 @@ module gls_ascon_aead128_tb;
     fd = $fopen("gls_aead128.txt", "r");
     if (!fd || $fscanf(fd, "%d\n", total) != 1 || total != VECTOR_COUNT)
       $fatal(1, "[GLS] stimulus header");
-    @(negedge clock_i);
+    next_drive();
     for (int index = 0; index < total; index++) begin
+`ifdef GLS_RESET_EACH
+      if (index != 0) begin
+        for (int cycle = 0; tags < index && cycle < 100; cycle++) next_drive();
+        if (tags != index || expected_cipher_q.size() != 0 || expected_tag_q.size() != 0)
+          $fatal(1, "[GLS] operation incomplete before reset");
+        checking = 1'b0;
+        resetb_i = 1'b1;
+        reset_dut();
+        checking = 1'b1;
+        next_drive();
+      end
+`endif
       if ($fscanf(fd, "%d %d %d %d %d %d\n", sample, count, alen, plen, ad_count, pt_count) != 6 ||
           sample != index || ad_count != (alen == 0 ? 1 : (alen + 15) / 16) ||
           pt_count != (plen == 0 ? 1 : (plen + 15) / 16))
@@ -189,13 +225,10 @@ module gls_ascon_aead128_tb;
 
   initial begin
     // Reset assíncrono ativo em nível alto no topo público.
-    repeat (3) @(posedge clock_i);
-    @(negedge clock_i);
-    resetb_i = 1'b0;
-    repeat (2) @(posedge clock_i);
+    reset_dut();
     checking = 1'b1;
     run_vectors();
-    for (int cycle = 0; tags < VECTOR_COUNT && cycle < 100; cycle++) @(negedge clock_i);
+    for (int cycle = 0; tags < VECTOR_COUNT && cycle < 100; cycle++) next_drive();
 
     $display("[GLS] CASES: %0d", cases);
     $display("[GLS] INITS: %0d", inits);
@@ -211,6 +244,8 @@ module gls_ascon_aead128_tb;
     $display("[GLS] PASS");
     $finish;
   end
+
+  final $display("[GLS] OPERATIONS_OK: %0d", operations_ok);
 
   initial begin
     #1s;

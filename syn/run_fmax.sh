@@ -34,6 +34,7 @@ project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 top_module="${TOP_MODULE:-ascon}"
 case "$top_module" in
   ascon|ascon_aead128) ;;
+  ascon_core) [[ "${DC_RTL_SOURCE:-}" == rprimas_v4 ]] || exit 2 ;;
   *) echo "Unsupported TOP_MODULE: $top_module" >&2; exit 2 ;;
 esac
 if [[ -z "${TARGET_DB:-}" || ! -r "$TARGET_DB" ]]; then

@@ -1,0 +1,5 @@
+top,dc_run,gls_run,periodo_ns,p_interna_uW,p_chaveamento_uW,p_fuga_uW,p_total_uW,p_relogio_uW,ciclos_media_op,energia_dinamica_pJ_op,energia_fuga_pJ_op,energia_total_pJ_op,politica_reset
+ascon,ascon.dc.1q9KM1,gls.7MmNB2,100,34.94510,8.90380,71.51880,115.36770,15.50640,63.06407,276.52901,451.02666,727.55567,por_operacao
+ascon_aead128,ascon_aead128.dc.KIpjgJ,gls.Z6eF7U,100,68.93260,6.14320,258.44310,333.51900,58.45950,65.54953,492.11900,1694.08237,2186.20137,somente_inicial
+ascon,ascon.dc.1q9KM1,gls.tAIcfq,100,34.94510,8.90380,71.51880,115.36770,15.50640,63.06407,276.52901,451.02666,727.55567,por_operacao
+ascon_aead128,ascon_aead128.dc.KIpjgJ,gls.tAIcfq,100,,,,,,,,,,por_operacao

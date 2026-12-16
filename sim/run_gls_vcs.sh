@@ -8,6 +8,9 @@
 #   DC_RUN_AEAD128  execução DC do ascon_aead128 (ex.: ascon_aead128.dc.Z6bre3)
 #   CELL_VERILOG    modelos Verilog das células da biblioteca (com specify)
 #   GLS_TOPS        subconjunto opcional: "ascon", "ascon_aead128" ou ambos
+#   GLS_STIMULUS    negedge (padrão) ou sdc (via run_gls_common_vcs.sh)
+#   GLS_RESET_EACH  1 para resetar AEAD128 antes de cada operação
+#   GLS_PROFILE     short (padrão), da16_tc1024 ou da1024_tc1024 via fluxo comum
 # Saída: sim/work/gls.XXXXXX/<topo>/ (compile.log, simulation.log, <topo>.saif
 # e gls.tsv com DC_RUN, hashes da netlist, do SDF e do SAIF, instância,
 # período e janela) e status.tsv da suíte. O SAIF cobre só as janelas ativas
@@ -24,6 +27,35 @@ if [[ -z "${CELL_VERILOG:-}" || ! -r "$CELL_VERILOG" ]]; then
 fi
 cell_verilog="$(cd "$(dirname "$CELL_VERILOG")" && pwd)/$(basename "$CELL_VERILOG")"
 gls_tops="${GLS_TOPS:-ascon ascon_aead128}"
+stimulus_defines=()
+case "${GLS_STIMULUS:-negedge}" in
+  negedge) ;;
+  sdc)
+    if [[ ! -L "$project_dir/syn" ]]; then
+      echo "GLS_STIMULUS=sdc requer sim/run_gls_common_vcs.sh" >&2
+      exit 2
+    fi
+    stimulus_defines+=(+define+GLS_STIMULUS_SDC)
+    ;;
+  *) echo "GLS_STIMULUS deve ser negedge ou sdc" >&2; exit 2 ;;
+esac
+case "${GLS_RESET_EACH:-0}" in
+  0) ;;
+  1) stimulus_defines+=(+define+GLS_RESET_EACH) ;;
+  *) echo "GLS_RESET_EACH deve ser 0 ou 1" >&2; exit 2 ;;
+esac
+case "${GLS_PROFILE:-short}" in
+  short) operations=800; ad_transfers=1200; pt_transfers=1312 ;;
+  da16_tc1024|da1024_tc1024)
+    if [[ ! -r "$project_dir/sim/gls_vectors.txt" ]]; then
+      echo "GLS_PROFILE de carga longa requer sim/run_gls_common_vcs.sh" >&2
+      exit 2
+    fi
+    operations=1; pt_transfers=64
+    if [[ "$GLS_PROFILE" == da16_tc1024 ]]; then ad_transfers=1; else ad_transfers=64; fi
+    ;;
+  *) echo "GLS_PROFILE inválido" >&2; exit 2 ;;
+esac
 # Período fixo dos testbenches (CLK_HALF_PERIOD=50 em ascon_tb e no
 # testbench AEAD128); registrado em gls.tsv para a análise de potência.
 period_ns=100.0
@@ -68,6 +100,7 @@ simulate_netlist() {
     "+define+GLS_SDF=\"$netlist/${top}_mapped.sdf\"" \
     "+define+GLS_SAIF=\"$top.saif\"" \
     ${extra_define:+"$extra_define"} \
+    "${stimulus_defines[@]}" \
     "+define+GLS_OPERATIONS=$operations" \
     "+define+GLS_PERIOD_NS=$period_ns" \
     +incdir+sim \
@@ -145,6 +178,13 @@ PY
     printf 'clock_period_ns\t%s\n' "$period_ns"
     printf 'operations\t%s\n' "$operations"
     printf 'timing_violations\t%s\n' "$violations"
+    printf 'stimulus\t%s\n' "${GLS_STIMULUS:-negedge}"
+    printf 'profile\t%s\n' "${GLS_PROFILE:-short}"
+    if [[ "$top" == ascon || "${GLS_RESET_EACH:-0}" == 1 ]]; then
+      printf 'reset_policy\tper_operation\n'
+    else
+      printf 'reset_policy\tinitial_only\n'
+    fi
     cat "$out_dir/saif_check.tsv"
   } > "$out_dir/gls.tsv"
 }
@@ -152,45 +192,49 @@ PY
 gls_ascon() {
   # O legado não tem init_ready: init_i só pulsa com a FSM ociosa.
   simulate_netlist ascon "$ascon_netlist_dir" ascon_tb ascon_tb.dut \
-    "" 800 sim/tb/ascon_tb.sv
+    "" "$operations" sim/tb/ascon_tb.sv
   local log="$run_dir/ascon/simulation.log"
-  grep -Fxq '[TB] TESTS EXECUTED: 800' "$log"
-  grep -Fxq '[TB] TESTS PASSED:   800' "$log"
+  grep -Fxq "[TB] TESTS EXECUTED: $operations" "$log"
+  grep -Fxq "[TB] TESTS PASSED:   $operations" "$log"
   grep -Fxq '[TB] TESTS FAILED:   0' "$log"
-  check_gls_window ascon ascon_tb.dut 800
+  check_gls_window ascon ascon_tb.dut "$operations"
 }
 
 gls_aead128() {
   local out_dir="$run_dir/ascon_aead128"
   local reference_dir="$project_dir/sim/reference/ascon-c"
   mkdir -p "$out_dir"
-  python3 sim/tools/gls_vectors.py sim/test_vectors.sv "$out_dir/gls_vectors.txt"
-  gcc -O2 -std=c99 -Wall -Wextra -Werror \
+  if [[ "${GLS_PROFILE:-short}" == short ]]; then
+    python3 sim/tools/gls_vectors.py sim/test_vectors.sv "$out_dir/gls_vectors.txt"
+  else
+    cp sim/gls_vectors.txt "$out_dir/gls_vectors.txt"
+  fi
+  gcc -O2 -std=c99 -Wall -Wextra -Werror "-DVECTOR_COUNT=$operations" \
     -I"$reference_dir/crypto_aead/asconaead128/ref" -I"$reference_dir/tests" \
     sim/tools/gls_reference.c "$reference_dir/crypto_aead/asconaead128/ref/aead.c" \
     -o "$out_dir/gls_reference"
   "$out_dir/gls_reference" "$out_dir/gls_vectors.txt" "$out_dir/gls_aead128.txt" \
     | tee "$out_dir/reference.log"
-  grep -Fxq '[GLS_REFERENCE] CASES: 800' "$out_dir/reference.log"
-  grep -Fxq '[GLS_REFERENCE] AD_TRANSFERS: 1200' "$out_dir/reference.log"
-  grep -Fxq '[GLS_REFERENCE] PT_TRANSFERS: 1312' "$out_dir/reference.log"
-  grep -Fxq '[GLS_REFERENCE] CIPHER_BLOCKS: 1312' "$out_dir/reference.log"
+  grep -Fxq "[GLS_REFERENCE] CASES: $operations" "$out_dir/reference.log"
+  grep -Fxq "[GLS_REFERENCE] AD_TRANSFERS: $ad_transfers" "$out_dir/reference.log"
+  grep -Fxq "[GLS_REFERENCE] PT_TRANSFERS: $pt_transfers" "$out_dir/reference.log"
+  grep -Fxq "[GLS_REFERENCE] CIPHER_BLOCKS: $pt_transfers" "$out_dir/reference.log"
   grep -Fxq '[GLS_REFERENCE] PASS' "$out_dir/reference.log"
   simulate_netlist ascon_aead128 "$aead128_netlist_dir" gls_ascon_aead128_tb \
     gls_ascon_aead128_tb.dut \
     +define+GLS_HAS_INIT_READY \
-    800 sim/tb/gls_ascon_aead128_tb.sv
+    "$operations" sim/tb/gls_ascon_aead128_tb.sv
   local log="$out_dir/simulation.log"
-  grep -Fxq '[GLS] CASES: 800' "$log"
-  grep -Fxq '[GLS] INITS: 800' "$log"
-  grep -Fxq '[GLS] TRANSFERS: 2512' "$log"
-  grep -Fxq '[GLS] AD_ENDS: 800' "$log"
-  grep -Fxq '[GLS] PT_ENDS: 800' "$log"
-  grep -Fxq '[GLS] CIPHER_BLOCKS: 1312' "$log"
-  grep -Fxq '[GLS] TAGS: 800' "$log"
+  grep -Fxq "[GLS] CASES: $operations" "$log"
+  grep -Fxq "[GLS] INITS: $operations" "$log"
+  grep -Fxq "[GLS] TRANSFERS: $((ad_transfers + pt_transfers))" "$log"
+  grep -Fxq "[GLS] AD_ENDS: $operations" "$log"
+  grep -Fxq "[GLS] PT_ENDS: $operations" "$log"
+  grep -Fxq "[GLS] CIPHER_BLOCKS: $pt_transfers" "$log"
+  grep -Fxq "[GLS] TAGS: $operations" "$log"
   grep -Fxq '[GLS] FAILURES: 0' "$log"
   grep -Fxq '[GLS] PASS' "$log"
-  check_gls_window ascon_aead128 gls_ascon_aead128_tb.dut 800
+  check_gls_window ascon_aead128 gls_ascon_aead128_tb.dut "$operations"
 }
 
 # Cada topo roda num processo filho (--check) para que set -e valha dentro da

@@ -1,0 +1,5 @@
+item,status,fonte
+regra_comum,feito,results/synthesis/ppa.csv
+fontes_sha256,feito,results/synthesis/ppa_fontes.tsv
+DC_Formality,X-2025.06-SP5,results/synthesis/etapa-ppa.md
+VCS,X-2025.06-SP2-5_Full64,results/synthesis/etapa-ppa.md

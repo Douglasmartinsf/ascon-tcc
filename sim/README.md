@@ -44,3 +44,5 @@ As suítes `./sim/run_stage1.sh`, `./sim/run_stage2.sh`, `./sim/run_stage3.sh`, 
 Os executores registram logs em diretórios exclusivos de `work/`. Nas suítes, `status.tsv` reúne os códigos de saída; verificações independentes continuam após falhas. A baseline é simulada em uma cópia de trabalho. A referência C usa revisão fixada e seu checkout é verificado pelos scripts.
 
 Os resumos em `results/` registram os resultados de cada etapa.
+
+Na etapa 7, a [revisão dos capítulos 5 e 6](../results/revisao-caps-5-6/RESUMO.md) usa modos opcionais para alinhar o estímulo ao SDC, harmonizar o reset e executar os perfis de carga. O [contrato de medição](../docs/notas/etapa-7-revisao-gls.md) lista os parâmetros de execução e as janelas SAIF.

@@ -8,3 +8,4 @@ Cada relatório identifica comandos, ferramenta, resultado e limites. Logs bruto
 
 - [Latência e vazão com entradas de até 1 024 bytes](simulation/latencia-longa.md).
 - [Potência e energia a 10 MHz e verificação a 50 MHz](synthesis/ppa-regra-comum.md).
+- [Ensaios complementares dos capítulos 5 e 6](revisao-caps-5-6/RESUMO.md).

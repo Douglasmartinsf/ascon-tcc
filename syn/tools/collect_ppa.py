@@ -552,8 +552,8 @@ def dc_scenario(run_id, top, period_ns=None):
     return out
 
 
-def latency_stats(rows, top):
-    p = PREFIX[top]
+def latency_stats(rows, top, common=False):
+    p = "v12e" if common and top == "ascon" else PREFIX[top]
     stats = {}
     for phase, _ in PHASES:
         values = [int(r[f"{p}_{phase}"]) for r in rows]
@@ -660,6 +660,8 @@ def main():
                       ("--power", "potência com SAIF (syn/log/<topo>.power.<id>)")):
         ap.add_argument(opt, action="append", metavar="TOPO=ID", required=True, help=desc)
     ap.add_argument("--gls", required=True, metavar="ID", help="sim/work/gls.<id>")
+    ap.add_argument("--gls-ascon-comum", metavar="ID",
+                    help="GLS do v1.2 com AD antecipado e latência RTL v12e")
     ap.add_argument("--latency", required=True, metavar="ID", help="sim/work/latency.<id>")
     ap.add_argument("--out", default="results/synthesis",
                     help="diretório de saída relativo à raiz (padrão: results/synthesis)")
@@ -668,7 +670,6 @@ def main():
     dc100, dc20 = pairs(args.dc_100, "--dc-100"), pairs(args.dc_20, "--dc-20")
     fmax_ids, fm_ids = pairs(args.fmax, "--fmax"), pairs(args.fm, "--fm")
     power_ids = pairs(args.power, "--power")
-    gls_run = run_dir("sim/work", args.gls)
     lat_run = run_dir("sim/work", args.latency)
 
     lat_rows = read_table(lat_run / "latency.csv", ",")
@@ -680,7 +681,16 @@ def main():
 
     data = {}
     for top in TOPS:
-        d = {"lat": latency_stats(lat_rows, top)}
+        gls_id = (args.gls_ascon_comum or args.gls) if top == "ascon" else args.gls
+        gls_run = run_dir("sim/work", gls_id)
+        common = top == "ascon" and bool(args.gls_ascon_comum)
+        if common and "[TB] AD_MODE: EAGER" not in read_text(gls_run / top / "simulation.log").splitlines():
+            die(f"{gls_id}: AD antecipado ausente na GLS do v1.2")
+        inputs = read_kv(gls_run / "inputs.tsv")
+        input_key = "dc_run_ascon" if top == "ascon" else "dc_run_aead128"
+        if inputs.get(input_key) != dc100[top]:
+            die(f"{gls_id}: usou {inputs.get(input_key)} para {top}, esperado {dc100[top]}")
+        d = {"lat": latency_stats(lat_rows, top, common)}
         d["dc_100ns"] = dc_scenario(dc100[top], top, 100.0)
         d["dc_20ns"] = dc_scenario(dc20[top], top, 20.0)
         library = d["dc_100ns"]["library_sha256"]
@@ -762,7 +772,7 @@ def main():
         mismatch = [k for k, ok in (
             ("topo", pw["top"] == top),
             ("DC_RUN", pw["dc_run"] == dc100[top]),
-            ("execução GLS", pw["gls_run"] == args.gls),
+            ("execução GLS", pw["gls_run"] == gls_id),
             ("hash do SAIF", pw["saif_sha256"] == gls["saif_sha256"]),
             ("hash do DDC", pw["ddc_sha256"] == d["dc_100ns"]["artifacts"]["ddc"]),
             ("instância do SAIF", pw["saif_instance"] == gls["saif_instance"]),
@@ -787,11 +797,6 @@ def main():
     if data["ascon"]["dc_100ns"]["library_sha256"] != \
             data["ascon_aead128"]["dc_100ns"]["library_sha256"]:
         die("os dois topos foram mapeados com bibliotecas diferentes")
-    gls_inputs = read_kv(gls_run / "inputs.tsv")
-    for top, key in (("ascon", "dc_run_ascon"), ("ascon_aead128", "dc_run_aead128")):
-        if gls_inputs.get(key) != dc100[top]:
-            die(f"GLS usou {gls_inputs.get(key)} para {top}, esperado {dc100[top]}")
-
     out_dir = ROOT / args.out
     tab_dir = out_dir / "tabelas"
     tab_dir.mkdir(parents=True, exist_ok=True)
@@ -1311,7 +1316,8 @@ def main():
 
     lines = ["% Latência total (ciclos) por operação do conjunto comum",
              "ad_bytes pt_bytes v12_total aead128_total"]
-    lines += [f"{r['ad_bytes']} {r['pt_bytes']} {r['v12_total']} {r['aead128_total']}"
+    legacy_total = "v12e_total" if args.gls_ascon_comum else "v12_total"
+    lines += [f"{r['ad_bytes']} {r['pt_bytes']} {r[legacy_total]} {r['aead128_total']}"
               for r in lat_rows]
     (tab_dir / "latencia_comum.dat").write_text("\n".join(lines) + "\n")
 
