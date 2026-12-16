@@ -1,37 +1,46 @@
-# TCC — hardware ASCON
+# Implementação e avaliação de desempenho, área e energia de um núcleo Ascon-AEAD128 em hardware
 
-Desenvolvimento de hardware Ascon-128 v1.2 e migração para Ascon-AEAD128. O core deriva de [ASCON_SPI](https://github.com/LorenzoDonatti/ASCON_SPI), de Lorenzo Moreira Donatti, commit `77bb7b26ffa43d88790514d17318e47957c5edec`.
+**Douglas Martins Figueiró** · Engenharia de Computação · Universidade Federal de Santa Maria · 2026  
+Orientação do Prof. Dr. Mateus Beck Rutzig
 
-## Estrutura
+Este trabalho compara duas implementações em SystemVerilog. O núcleo de referência deriva do [ASCON_SPI de Lorenzo Moreira Donatti](https://github.com/LorenzoDonatti/ASCON_SPI/tree/77bb7b26ffa43d88790514d17318e47957c5edec). A migração para o NIST SP 800-232 altera o processamento dos blocos, a representação dos bytes e o protocolo de controle.
 
-- `src/`: RTL sintetizável, topo `ascon`.
-- `src/ascon_aead128.sv`: topo público de cifração Ascon-AEAD128, separado do legado.
-- `sim/`: testbenches e vetores.
-- `syn/`: elaboração Fusion Compiler, mapeamento Design Compiler, equivalência formal, potência e restrições.
-- `baselines/ascon-core-v1/`: referência Ascon-128 v1.2.
+| Topo | Função | Interface de dados |
+|---|---|---|
+| `ascon` | Ascon-128 v1.2, padrão dos scripts de síntese | Blocos de 64 bits |
+| `ascon_aead128` | Cifração autenticada com tag de 4 a 16 bytes | Blocos de 128 bits com valid/ready |
 
-## Desenvolvimento
+## Primeira execução
 
-A baseline corresponde ao core direto sem SPI/UART, validado com 800 vetores. O histórico registra as alterações de infraestrutura, lógica, testes e documentação.
+Na raiz do clone, com Bash, Git, GCC, Python 3 e utilitários GNU, execute os testes de transporte e reproduza os 1.089 vetores oficiais. O segundo comando baixa a referência C na primeira execução.
 
-A infraestrutura separa testbenches, ferramentas e listas, isola as execuções e reúne as restrições no SDC canônico. O upstream está referenciado por submódulo.
+```bash
+python3 sim/tools/test_stage1.py
+./sim/run_reference.sh
+```
 
-[Requisitos](docs/notas/etapa-1-requisitos.md) e [interface](docs/notas/etapa-1-interface.md) definem a migração.
+Com Synopsys VCS, execute `./sim/run_stage6_truncation.sh` para incluir as regressões anteriores e os 13 tamanhos de tag. Consulte o [guia de reprodução](docs/README.md) para os demais fluxos.
 
-A etapa 1 acrescenta conversões little-endian, transporte e verificação dos 1089 KATs com referência C.
+## Resultados do conjunto comum
 
-A etapa 2 implementa constantes, contador, permutação e inicialização padronizadas, verificadas isoladamente.
+Nas 800 operações curtas, o AEAD128 consumiu em média 4% mais ciclos. Em regime, a vazão de texto claro aumentou 23%. A diferença decorre do peso dos custos fixos de inicialização e finalização nas mensagens curtas.
 
-A etapa 3 integra inicialização, absorção de blocos completos de 128 bits e p[8] no módulo `ascon_aead128_controller`, com handshake e testes contra o trace da referência C.
+| Métrica | Ascon-128 v1.2 | Ascon-AEAD128 |
+|---|---:|---:|
+| Área de células (µm²) | 13.470,9 | 34.898,3 |
+| Latência média RTL (ciclos) | 63,02 | 65,53 |
+| Vazão em regime (Mbit/s) | 80,00 | 98,46 |
+| Vazão média de texto claro (Mbit/s) | 25,39 | 24,42 |
+| Potência dinâmica (µW) | 43,85 | 75,08 |
+| Potência de fuga (µW) | 71,52 | 258,44 |
+| Potência total (µW) | 115,37 | 333,52 |
 
-A etapa 4 acrescenta [AD, padding e separação de domínio](docs/notas/etapa-4-ad.md), com comprimentos válidos, último bloco e tratamento de AD vazio, parcial, exato e multibloco.
+[Comparação pela regra comum de envio](results/synthesis/ppa-regra-comum.md) a 10 MHz, SAED32 HVT, canto lento, 0,75 V e 125 °C. A potência é estimada com atividade das netlists nas janelas ativas. A tag tem 16 bytes. O hardware implementa cifração. Decifração e mascaramento do nonce ficam fora do escopo.
 
-A primeira entrega da etapa 5 implementa [PT e ciphertext](docs/notas/etapa-5-pt.md), com padding e sequência de p[8] próprios da fase.
+## Onde encontrar cada artefato
 
-O complemento da etapa 5 implementa [finalização e tag](docs/notas/etapa-5-finalizacao.md). A suíte compara ciphertext e tag com os 1089 KATs fixados e com a referência C em 1558 transações, verificando M2 no controlador padronizado.
-
-A [integração do topo](docs/notas/integracao-topo-aead128.md) expõe `ascon_aead128` com reset externo ativo alto e valida os mesmos KATs pelas portas públicas. `./sim/run_top.sh` executa o teste e todas as regressões; `TOP_MODULE=ascon_aead128 ./syn/run_fc.sh` seleciona o novo topo. `ascon` mantém v1.2 e permanece o padrão da síntese. As execuções de síntese ficam isoladas por topo e identificador.
-
-A primeira entrega da etapa 6 acrescenta [truncamento de tag](docs/notas/etapa-6-truncamento.md), configurado no init, com prefixos de 4 a 16 bytes e 128 bits como padrão. `./sim/run_stage6_truncation.sh` verifica os comprimentos e preserva todas as regressões. A aplicação mantém o tamanho por chave; nonce masking permanece pendente.
-
-As métricas da etapa 7 usam o RTL após a etapa 6 e a regra comum de envio. O [relatório PPA](results/synthesis/etapa-ppa.md) reúne síntese SAED32 HVT, equivalência formal, GLS e potência. O [resumo de latência](results/simulation/latencia.md) registra a comparação em RTL e os [ensaios complementares](results/revisao-caps-5-6/RESUMO.md) reúnem as medições para a revisão dos capítulos 5 e 6. Nonce masking fica como trabalho futuro.
+- [RTL e hierarquia](src/README.md) e [linha de base preservada](baselines/ascon-core-v1/README.md)
+- [Documentação técnica](docs/README.md) e [protocolo externo](docs/notas/integracao-topo-aead128.md)
+- [Simulação e cobertura](sim/README.md) e [síntese e equivalência](syn/README.md)
+- [Resultados](results/README.md) e [ensaios complementares](results/revisao-caps-5-6/RESUMO.md)
+- [Origem do projeto](third_party/README.md) e [referência em C](sim/reference/README.md)
