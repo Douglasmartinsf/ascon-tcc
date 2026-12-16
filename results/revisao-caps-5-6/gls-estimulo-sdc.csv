@@ -2,10 +2,10 @@ top,dc_run,periodo_sintese_ns,periodo_gls_ns,modo_estimulo,operacoes_ok,operacoe
 ascon,ascon.dc.KmqvN9,20,20,posedge+1ns,649,800,558,0,7,0,gls.UnqdGx,falhou
 ascon,ascon.dc.4a67sK,17.9,17.9,posedge+1ns,0,800,2400,0,2,0,gls.bESXOX,falhou
 ascon,ascon.dc.1q9KM1,100,100,posedge+1ns,800,800,0,0,3,0,gls.wYfxuF,feito
-ascon_aead128,ascon_aead128.dc.xyTWuT,20,20,posedge+1ns,,800,,,10,0,gls.n7PZSb,não feito
+ascon_aead128,ascon_aead128.dc.xyTWuT,20,20,posedge+1ns,800,800,0,0,10,0,gls.7oM0Bh,feito
 ascon_aead128,ascon_aead128.dc.hjsdiQ,12.2,12.2,posedge+1ns,0,800,19185,0,8,2,gls.RotCXP,falhou
-ascon_aead128,ascon_aead128.dc.KIpjgJ,100,100,posedge+1ns,,800,,,3,0,gls.ImYKUI,não feito
+ascon_aead128,ascon_aead128.dc.KIpjgJ,100,100,posedge+1ns,800,800,0,0,3,0,gls.ImYKUI,feito
 ascon,ascon.dc.mVGGaG,20,20,posedge+1ns,256,800,0,0,140,0,revisao_drv.G6vpbm/gls.SpRa6h,falhou
 ascon,ascon.dc.fm47NH,17.9,17.9,posedge+1ns,0,800,15900,0,446,0,revisao_drv.oW9Z8L/gls.K7eAu3,falhou
-ascon_aead128,ascon_aead128.dc.1CjrIf,20,20,posedge+1ns,,800,,,860,0,revisao_drv.AkPAVv/gls.RJhUhu,não feito
-ascon_aead128,ascon_aead128.dc.qsH2cY,12.2,12.2,posedge+1ns,,800,2260,0,580,1,revisao_drv.3B2uGv/gls.hu2TEl,não feito
+ascon_aead128,ascon_aead128.dc.1CjrIf,20,20,posedge+1ns,800,800,0,0,860,0,revisao_drv.AkPAVv/gls.RJhUhu,feito
+ascon_aead128,ascon_aead128.dc.qsH2cY,12.2,12.2,posedge+1ns,0,800,7194,0,580,1,revisao_drv.3B2uGv/gls.hu2TEl,falhou
