@@ -1,0 +1,26 @@
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Área por bloco funcional comparável a 100\,ns}
+  \label{tab:area-blocos}
+  \begin{tabular}{lrrrrrrr}
+    \toprule
+    & \multicolumn{3}{c}{v1.2} & \multicolumn{3}{c}{AEAD128} & \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+    Bloco & $\mu$m$^2$ & \% & FF & $\mu$m$^2$ & \% & FF & Razão \\
+    \midrule
+    Rodada da permutação ($p_C+p_S+p_L$) & 4\,859,5 & 36,1 & 0 & 9\,698,6 & 27,8 & 0 & 2,00$\times$ \\
+    Registrador de estado da permutação e lógica local & 3\,174,5 & 23,6 & 320 & 6\,981,3 & 20,0 & 644 & 2,20$\times$ \\
+    Contador de rodadas & 62,5 & 0,5 & 4 & 120,7 & 0,3 & 8 & --- \\
+    Controle (FSM; no AEAD128, com registradores de E/S) & 254,7 & 1,9 & 6 & 8\,462,7 & 24,2 & 537 & 33,23$\times$ \\
+    Absorção, seleção e registradores do caminho de dados & 5\,118,5 & 38,0 & 192 & 4\,382,2 & 12,6 & 323 & 0,86$\times$ \\
+    Bloco de inicialização dedicado (estado e chave) & --- & --- & --- & 4\,872,4 & 14,0 & 450 & --- \\
+    Lógica local do topo & 1,3 & 0,0 & 0 & 380,2 & 1,1 & 5 & --- \\
+    \midrule
+    Total & 13\,470,9 & 100,0 & 522 & 34\,898,3 & 100,0 & 1\,967 & 2,59$\times$ \\
+    \bottomrule
+  \end{tabular}
+  % \fonte{Elaborado pelo autor.}  % descomente se a classe (mdt-ufsm/abnTeX2) definir \fonte; não foi possível confirmar
+  \par\smallskip
+  {\footnotesize\raggedright Nota: 1\,GE = área da \texttt{NAND2X1\_HVT} = 2,54144\,$\mu$m$^2$; biblioteca SAED32 HVT saed32hvt\_ss0p75v125c (ss, 0,75 V, 125\,$^\circ$C); área de células, sem interconexão. Áreas pela coluna \textit{Absolute Total} de \texttt{report\_area -hierarchy} para blocos folha e pelas colunas locais (combinacional + não combinacional) para blocos com filhos; FF = \textit{flip-flops} contados em \texttt{report\_reference}. O AEAD128 tem 2 instâncias da permutação (\textit{datapath} e inicialização), de modo que rodada, registrador da permutação e contador aparecem em dobro; além dos registradores internos das permutações, o \textit{datapath} e a inicialização mantêm cada um um estado próprio de 320\,b (4 registradores de 320\,b no AEAD128 contra 1 no v1.2). Razão omitida quando o bloco do v1.2 tem menos de 1\,\% da área. O controlador do AEAD128 inclui registradores de 128\,b de dado, chave, texto cifrado e tag, que no v1.2 ficam no caminho de dados ou no \textit{host}.\par}
+\end{table}

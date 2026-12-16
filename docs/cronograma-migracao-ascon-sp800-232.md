@@ -48,6 +48,14 @@ derivados dos KATs e todas as regressões anteriores. O
 [relatório](../results/simulation/etapa-6-truncamento.md) registra os testes
 e a elaboração FC das novas portas. Nonce masking permanece pendente;
 portanto M3 ainda não foi concluído.
+A etapa 7 mede os dois topos com o RTL congelado após o truncamento. Sem
+NDM, o mapeamento usa o Design Compiler com a SAED32 HVT
+`saed32hvt_ss0p75v125c`, mantida fora do repositório. A equivalência formal,
+a simulação da netlist com SDF, a frequência máxima, a potência com SAIF e a
+latência nos mesmos 800 pares de comprimentos foram aprovadas e estão
+consolidadas no [relatório PPA](../results/synthesis/etapa-ppa.md) e no
+[resumo de latência](../results/simulation/latencia.md). Nonce masking fica
+como trabalho futuro.
 
 ## Escopo e dependências
 
@@ -55,4 +63,4 @@ Modo básico: chave, nonce e tag de 128 bits; entradas alinhadas a bytes. Decrip
 
 A sequência prioriza representação, permutação e IV antes da integração da FSM. O core padronizado terá vetores próprios; os 800 vetores v1.2 permanecem exclusivos da baseline e do caminho legado.
 
-O mapeamento tecnológico e as métricas PPA dependem das bibliotecas NDM. Os testes de fronteira previstos abrangem mensagens vazias, parciais, múltiplas da taxa e maiores que 32 bytes.
+O mapeamento tecnológico e as métricas PPA usam o Design Compiler e uma biblioteca `.db` externa, porque não há bibliotecas NDM para o Fusion Compiler. Os testes de fronteira previstos abrangem mensagens vazias, parciais, múltiplas da taxa e maiores que 32 bytes.

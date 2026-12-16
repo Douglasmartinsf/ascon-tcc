@@ -1,0 +1,25 @@
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Verificação pós-síntese}
+  \label{tab:verificacao}
+  \begin{tabular}{lrr}
+    \toprule
+    Verificação & v1.2 & AEAD128 \\
+    \midrule
+    Formality: pontos de comparação aprovados & 719 & 2\,243 \\
+    Formality: pontos falhos & 0 & 0 \\
+    Formality: pontos não verificados & 0 & 0 \\
+    Formality: pontos abortados & 0 & 0 \\
+    \midrule
+    GLS com SDF: operações aprovadas & 800/800 & 800/800 \\
+    GLS: violações de temporização & 0 & 0 \\
+    SAIF: \textit{nets} anotadas (\%) & 100,00 & 100,00 \\
+    SAIF: \textit{nets} do projeto & 4\,644 & 10\,742 \\
+    SAIF: conflitos de atividade (PWR-19) & 2\,546 & 3\,644 \\
+    \bottomrule
+  \end{tabular}
+  % \fonte{Elaborado pelo autor.}  % descomente se a classe (mdt-ufsm/abnTeX2) definir \fonte; não foi possível confirmar
+  \par\smallskip
+  {\footnotesize\raggedright Nota: Equivalência formal entre o RTL (\texttt{src/includes.sv}) e a netlist de 100\,ns com o SVF do Design Compiler. GLS: v1.2 com os 800 vetores legados; AEAD128 com as 800 operações do conjunto comum, ciphertext e tag comparados com a referência em C; anotação SDF no canto ss.\par}
+\end{table}

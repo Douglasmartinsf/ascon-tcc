@@ -16,6 +16,8 @@
 | AEAD da etapa 5 | 1558 tags, 18696 estados de rodada de finalização e 1089 KATs completos de ciphertext/tag |
 | Topo público | 1558 transações, 3497 fragmentos, 1558 tags, 1089 KATs completos e 16 pontos de aborto por reset externo |
 | Truncamento da etapa 6 | 13 comprimentos, 20254 transações, 14157 prefixos derivados dos KATs e 208 abortos |
+| Latência e vazão | 800 pares (AD, PT) comuns aos dois núcleos e grade AEAD128 de 4225 casos, com conferência do contrato |
+| Netlist mapeada | 800 vetores no `ascon` e 800 operações no `ascon_aead128` com SDF, gerando SAIF |
 
 As suítes `./sim/run_stage1.sh`, `./sim/run_stage2.sh`, `./sim/run_stage3.sh`, `./sim/run_stage4.sh`, `./sim/run_stage5_pt.sh` e `./sim/run_stage5.sh` incluem regressões da baseline e do core ativo. O topo legado ainda executa v1.2; a cifração AEAD128 é verificada diretamente no controlador padronizado.
 
@@ -32,6 +34,10 @@ As suítes `./sim/run_stage1.sh`, `./sim/run_stage2.sh`, `./sim/run_stage3.sh`, 
 `./sim/run_controller_vcs.sh` verifica a integração da inicialização com três blocos de 16 bytes por transação. `tools/controller_reference.c` captura a inicialização, a absorção e as oito rodadas de cada bloco diretamente do trace de `aead.c`, sem alterar o checkout C. O teste cobre captura de entradas, prioridade de init, pedidos ocupado, pausas, conclusões de um ciclo, reinicialização e aborto por reset. Padding e fases AD/PT não são exercitados no RTL dessa suíte.
 
 `./sim/run_datapath_vcs.sh` verifica isoladamente carga, XOR de 128 bits, retenção, reset, pausas, comandos ocupado e p[8] encadeadas. Os vetores são gerados por `tools/datapath_reference.c` com a referência C fixada, incluindo padrões assimétricos, bits isolados e sequências de 48 bytes. O teste confere cada rodada e a escrita final; não executa padding nem AEAD completo.
+
+`./sim/run_latency.sh` mede, em RTL, os ciclos da aceitação da inicialização até `end_tag_o` nos dois núcleos, por fase, com os mesmos 800 pares de comprimentos sem preenchimento extraídos de `test_vectors.sv` (AD de 1 a 32 bytes, PT de 8 a 32). `tb/ascon_latency_tb.sv` repete o protocolo de `tb/ascon_tb.sv`; `tb/ascon_aead128_latency_tb.sv` dirige o topo público sem pausas e confere ciphertext e tag contra `tools/latency_reference.c`. `tools/latency_table.py` gera `latency.csv`, a grade AEAD128 e confere um modelo fechado de ciclos. O [resumo](../results/simulation/latencia.md) traz os números.
+
+`./sim/run_gls_vcs.sh` simula as netlists do Design Compiler com os modelos de célula de `CELL_VERILOG` e o SDF da execução (`DC_RUN_ASCON`, `DC_RUN_AEAD128`). Antes de compilar, recusa sínteses com período diferente dos 100 ns dos testbenches e netlists ou SDFs com hash diferente do registrado pelo `run_dc.sh`. O `ascon` repete os 800 vetores com `tb/ascon_tb.sv`; o `ascon_aead128` usa `tb/gls_ascon_aead128_tb.sv` com a mesma carga e a referência `tools/gls_reference.c`. `tb/gls_saif_monitor.sv` registra o SAIF só nas janelas ativas de cada operação, da borda que aceita a inicialização até `end_tag_o`, suspendendo a contagem entre operações; assim o *reset* que o testbench legado aplica entre vetores fica fora da medida. Cada topo grava `gls.tsv` com a execução DC, os hashes da netlist, do SDF e do SAIF, a instância, o período e a janela, conferida com a `DURATION` do SAIF; `syn/run_power.sh` usa esses dados.
 
 ## Organização das execuções
 

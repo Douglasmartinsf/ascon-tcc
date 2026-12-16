@@ -7,6 +7,16 @@ set input_delay_ns         1.0
 set output_delay_ns        2.958
 set output_load            0.045
 
+# Somente a varredura de frequência máxima altera o período, aplicando o
+# mesmo valor a todos os topos comparados; os demais valores não mudam.
+if {[info exists ::env(CLOCK_PERIOD_NS)] && $::env(CLOCK_PERIOD_NS) ne ""} {
+    if {![string is double -strict $::env(CLOCK_PERIOD_NS)] ||
+        $::env(CLOCK_PERIOD_NS) <= 0} {
+        error "CLOCK_PERIOD_NS must be a positive number"
+    }
+    set clock_period_ns $::env(CLOCK_PERIOD_NS)
+}
+
 # Transições de entrada herdadas do fluxo da implementação original.
 set slew_min_rise_ns 0.146
 set slew_min_fall_ns 0.164
