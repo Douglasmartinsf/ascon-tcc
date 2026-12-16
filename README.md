@@ -40,6 +40,7 @@ Nas 800 operações curtas, o AEAD128 consumiu em média 4% mais ciclos. Em regi
 
 ## Onde encontrar cada artefato
 
+- [Índice das 14 tabelas do TCC e limitações](docs/resultados.md)
 - [RTL e hierarquia](src/README.md) e [linha de base preservada](baselines/ascon-core-v1/README.md)
 - [Documentação técnica](docs/README.md) e [protocolo externo](docs/notas/integracao-topo-aead128.md)
 - [Simulação e cobertura](sim/README.md) e [síntese e equivalência](syn/README.md)

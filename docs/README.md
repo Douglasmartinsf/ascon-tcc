@@ -2,6 +2,7 @@
 
 ## Consulta rápida
 
+- [Tabelas 1 a 14, limites e manifestos históricos](resultados.md)
 - [Como reproduzir os experimentos](reproducao.md)
 - [Interface atual e exemplo de transação](interface.md)
 - [Revisão das simulações com atrasos](notas/etapa-7-revisao-gls.md)
