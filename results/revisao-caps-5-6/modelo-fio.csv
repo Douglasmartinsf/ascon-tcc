@@ -1,5 +1,5 @@
 top,dc_run,modelo_fio,area_um2,wns_ns,potencia_total_uW_se_disponivel
-ascon,ascon.dc.kAJx9n,70000,13544.096192,76.6611,Operating
+ascon,ascon.dc.kAJx9n,70000,13544.096192,76.6611,78.634
 ascon,ascon.dc.YTJtcU,zero,13358.316928,76.7116,78.498
-ascon_aead128,ascon_aead128.dc.HfcE6y,70000,34937.683968,79.4747,Operating
+ascon_aead128,ascon_aead128.dc.HfcE6y,70000,34937.683968,79.4747,199.657
 ascon_aead128,ascon_aead128.dc.qSFTY0,zero,34462.434688,77.5535,198.939
