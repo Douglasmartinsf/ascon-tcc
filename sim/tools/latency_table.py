@@ -113,6 +113,11 @@ def v12_model(ad_blocks, pt_blocks):
     return 13 + 8 * ad_blocks + 8 * (pt_blocks - 1) + 14
 
 
+def v12_eager_model(ad_blocks, pt_blocks):
+    """Legado com AD antecipado: blocos de AD após o primeiro seguem end_da -> conf_da."""
+    return v12_model(ad_blocks, pt_blocks) - (ad_blocks - 1)
+
+
 def rate(bits, cycles):
     return f"{bits / cycles:.4f}"
 
@@ -125,9 +130,10 @@ def describe(label, values):
 def table(run_dir):
     pairs = read_pairs(run_dir / "pairs_common.txt")
     v12 = read_rows(run_dir / "latency_v12.txt", 12)
+    v12e = read_rows(run_dir / "latency_v12_eager.txt", 12)
     a128 = read_rows(run_dir / "latency_aead128.txt", 10)
     grid = read_rows(run_dir / "latency_grid.txt", 10)
-    if len(v12) != VECTOR_COUNT or len(a128) != VECTOR_COUNT:
+    if len(v12) != VECTOR_COUNT or len(v12e) != VECTOR_COUNT or len(a128) != VECTOR_COUNT:
         raise ValueError("número de medições comuns incorreto")
     check_outputs(run_dir / "latency_aead128_actual.txt",
                   run_dir / "latency_aead128_expected.txt", VECTOR_COUNT)
@@ -136,16 +142,22 @@ def table(run_dir):
 
     model_errors = 0
     rows = []
-    for index, (pair, legacy, modern) in enumerate(zip(pairs, v12, a128)):
+    for index, (pair, legacy, eager, modern) in enumerate(zip(pairs, v12, v12e, a128)):
         vector, _count, ad, pt, ad_blocks, pt_blocks, *legacy_cycles, passed = legacy
+        vector_e, _count_e, ad_e, pt_e, ad_blocks_e, pt_blocks_e, *eager_cycles, passed_e = eager
+        if ((vector_e, ad_e, pt_e, ad_blocks_e, pt_blocks_e) !=
+                (vector, ad, pt, ad_blocks, pt_blocks) or passed_e != 1):
+            raise ValueError(f"caso {index}: medição antecipada inconsistente")
         case, ad2, pt2, ad_transfers, pt_transfers, *modern_cycles = modern
         if (vector != index or case != index or (ad, pt) != pair or (ad2, pt2) != pair or
                 passed != 1):
             raise ValueError(f"caso {index}: pares ou resultado inconsistentes")
-        for cycles in (legacy_cycles, modern_cycles):
+        for cycles in (legacy_cycles, eager_cycles, modern_cycles):
             if sum(cycles[1:]) != cycles[0]:
                 raise ValueError(f"caso {index}: fases não somam o total")
         if legacy_cycles[0] != v12_model(ad_blocks, pt_blocks):
+            model_errors += 1
+        if eager_cycles[0] != v12_eager_model(ad_blocks, pt_blocks):
             model_errors += 1
         if tuple(modern_cycles[i] for i in (0, 2, 3)) != aead128_model(ad, pt):
             model_errors += 1
@@ -153,13 +165,17 @@ def table(run_dir):
             "ad_bytes": ad, "pt_bytes": pt,
             "v12_ad_blocks": ad_blocks, "v12_pt_blocks": pt_blocks,
             **{f"v12_{name}": value for name, value in zip(V12_FIELDS, legacy_cycles)},
+            **{f"v12e_{name}": value for name, value in zip(V12_FIELDS, eager_cycles)},
             "aead128_ad_transfers": ad_transfers, "aead128_pt_transfers": pt_transfers,
             **{f"aead128_{name}": value for name, value in zip(V12_FIELDS, modern_cycles)},
             "v12_pt_bits_per_cycle": rate(8 * pt, legacy_cycles[0]),
+            "v12e_pt_bits_per_cycle": rate(8 * pt, eager_cycles[0]),
+            "v12e_ptad_bits_per_cycle": rate(8 * (pt + ad), eager_cycles[0]),
             "v12_ptad_bits_per_cycle": rate(8 * (pt + ad), legacy_cycles[0]),
             "aead128_pt_bits_per_cycle": rate(8 * pt, modern_cycles[0]),
             "aead128_ptad_bits_per_cycle": rate(8 * (pt + ad), modern_cycles[0]),
             "v12_over_aead128": f"{legacy_cycles[0] / modern_cycles[0]:.4f}",
+            "v12e_over_aead128": f"{eager_cycles[0] / modern_cycles[0]:.4f}",
         })
 
     grid_rows = []
@@ -189,10 +205,10 @@ def table(run_dir):
     print(f"[LAT] CASES: {len(rows)}")
     print(f"[LAT] GRID_CASES: {len(grid_rows)}")
     print(f"[LAT] MODEL_MISMATCHES: {model_errors}")
-    for core in ("v12", "aead128"):
+    for core in ("v12", "v12e", "aead128"):
         for name in V12_FIELDS:
             print(f"[LAT] {describe(f'{core}_{name}', [row[f'{core}_{name}'] for row in rows])}")
-    for core in ("v12", "aead128"):
+    for core in ("v12", "v12e", "aead128"):
         for kind in ("pt", "ptad"):
             key = f"{core}_{kind}_bits_per_cycle"
             best = max(rows, key=lambda row: float(row[key]))
@@ -201,11 +217,24 @@ def table(run_dir):
     print(f"[LAT] {describe('v12_over_aead128', ratios)}")
     faster = sum(row["aead128_total"] < row["v12_total"] for row in rows)
     print(f"[LAT] AEAD128_FASTER: {faster}")
+    ratios_e = [float(row["v12e_over_aead128"]) for row in rows]
+    print(f"[LAT] {describe('v12e_over_aead128', ratios_e)}")
+    for label, test in (("FASTER", lambda a, b: a < b), ("TIES", lambda a, b: a == b),
+                        ("SLOWER", lambda a, b: a > b)):
+        count = sum(test(row["aead128_total"], row["v12e_total"]) for row in rows)
+        print(f"[LAT] AEAD128_{label}_VS_V12E: {count}")
+    for kind in ("pt", "ptad"):
+        bits = sum(8 * (row["pt_bytes"] + (row["ad_bytes"] if kind == "ptad" else 0))
+                   for row in rows)
+        for core in ("v12", "v12e", "aead128"):
+            cycles = sum(row[f"{core}_total"] for row in rows)
+            print(f"[LAT] MEAN_RATE_{kind.upper()}_{core.upper()}: {bits / cycles:.4f}")
     for ad, pt in ((1, 8), (8, 8), (16, 16), (15, 17), (1, 32), (32, 16), (32, 32)):
         match = [row for row in rows if (row["ad_bytes"], row["pt_bytes"]) == (ad, pt)]
         for row in match:
             print(f"[LAT] EXEMPLO AD={ad} PT={pt}: v12={row['v12_total']} "
                   f"({row['v12_init']}/{row['v12_ad']}/{row['v12_pt']}/{row['v12_fin']}) "
+                  f"v12e={row['v12e_total']} ({row['v12e_ad']}) "
                   f"aead128={row['aead128_total']} ({row['aead128_init']}/"
                   f"{row['aead128_ad']}/{row['aead128_pt']}/{row['aead128_fin']})")
     if model_errors:

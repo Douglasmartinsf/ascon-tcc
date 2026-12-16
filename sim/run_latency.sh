@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Latência (ciclos) e vazão em simulação RTL dos núcleos v1.2 (`ascon`) e
 # Ascon-AEAD128 (`ascon_aead128`) com os mesmos comprimentos de AD/PT dos 800
-# vetores legados, mais uma grade AEAD128 com AD,PT de 0 a 64 bytes.
+# vetores legados, mais uma grade AEAD128 com AD,PT de 0 a 64 bytes. O v1.2 é
+# medido também com AD antecipado (+EAGER_AD): blocos de AD apresentados em end_da.
 # Cada etapa é uma chamada deste script em um novo bash, para que
 # `set -e` interrompa a etapa no primeiro comando que falhar.
 set -euo pipefail
@@ -36,6 +37,19 @@ step_v12() {
     -Mdir="$work_dir/csrc_v12" -o "$work_dir/simv_v12" -l "$work_dir/compile_v12.log"
   (cd "$work_dir" && ./simv_v12 +OUT=latency_v12.txt -l simulation_v12.log)
   local log="$work_dir/simulation_v12.log"
+  grep -Fxq '[LAT_V12] AD_MODE: LEGACY' "$log"
+  grep -Fxq '[LAT_V12] CASES: 800' "$log"
+  grep -Fxq '[LAT_V12] PASSED: 800' "$log"
+  grep -Fxq '[LAT_V12] FAILED: 0' "$log"
+  grep -Fxq '[LAT_V12] PROTOCOL_ERRORS: 0' "$log"
+  grep -Fxq '[LAT_V12] PASS' "$log"
+}
+
+step_v12_eager() {
+  # Reutiliza o executável da etapa v12; AD seguinte apresentado em end_da.
+  (cd "$work_dir" && ./simv_v12 +EAGER_AD +OUT=latency_v12_eager.txt -l simulation_v12_eager.log)
+  local log="$work_dir/simulation_v12_eager.log"
+  grep -Fxq '[LAT_V12] AD_MODE: EAGER' "$log"
   grep -Fxq '[LAT_V12] CASES: 800' "$log"
   grep -Fxq '[LAT_V12] PASSED: 800' "$log"
   grep -Fxq '[LAT_V12] FAILED: 0' "$log"
@@ -94,6 +108,7 @@ source "$project_dir/sim/lib/common.sh"
 init_run latency
 run_check reference bash "$script_path" step reference
 run_check v12 bash "$script_path" step v12
+run_check v12_eager bash "$script_path" step v12_eager
 run_check aead128 bash "$script_path" step aead128
 run_check grid bash "$script_path" step grid
 run_check table bash "$script_path" step table

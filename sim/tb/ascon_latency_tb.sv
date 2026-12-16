@@ -9,12 +9,21 @@
 //   ad   = última subida de end_associate_o - fim de inicialização
 //   pt   = última subida de end_cipher_o - fim de AD (blocos PT anteriores ao último)
 //   fin  = subida de end_tag_o - fim de PT (último bloco preenchido + tag)
+// Com +EAGER_AD, cada bloco de AD seguinte ao primeiro é apresentado assim que
+// a FSM pode aceitá-lo: na descida em que ela está em end_da, AD_EAGER_GAP
+// descidas após a apresentação do bloco anterior (latência fixa do legado, sem
+// observar sinais internos). A FSM segue então end_da -> conf_da, sem passar
+// por idle_da; end_associate_o só sobe após o último bloco. O monitor conta
+// essas transições apenas para conferir que o atalho foi usado.
 module ascon_latency_tb;
 
   `include "test_vectors.sv"
 
   localparam time CLK_HALF_PERIOD = 50ns;
   localparam int VECTOR_COUNT = 800;
+  // Descidas entre a apresentação de um bloco de AD e a do seguinte no modo
+  // EAGER_AD: aceitação (conf_da), start_da, 4 ciclos em da e end_da.
+  localparam int AD_EAGER_GAP = 7;
 
   typedef struct {
     int           count;
@@ -57,6 +66,8 @@ module ascon_latency_tb;
   bit     measuring;
   longint t_accept, t_init, t_ad, t_pt, t_tag;
   int     init_accepts, init_rises, ad_rises, pt_rises, tag_rises;
+  int     ad_direct;  // transições end_da -> conf_da
+  bit     eager_ad;
   logic   prev_init_o, prev_ad_o, prev_pt_o, prev_tag_o;
   string  prev_state;
 
@@ -93,6 +104,7 @@ module ascon_latency_tb;
         t_accept = edge_count;
         init_accepts++;
       end
+      if (prev_state == "end_da" && state_name == "conf_da") ad_direct++;
       if (end_initialisation_o === 1'b1 && prev_init_o !== 1'b1) begin
         t_init = edge_count;
         init_rises++;
@@ -180,6 +192,23 @@ module ascon_latency_tb;
     wait (end_associate_o === 1'b1);
   endtask
 
+  // Modo EAGER_AD: blocos intermediários não esperam end_associate_o; a
+  // próxima chamada apresenta o bloco seguinte na descida AD_EAGER_GAP.
+  task automatic process_associated_block_eager(
+      input logic [63:0] block,
+      input bit          last_block
+  );
+    @(negedge clock_i);
+    data_i            = block;
+    associate_data_i = 1'b1;
+    data_valid_i      = 1'b1;
+    @(negedge clock_i);
+    associate_data_i = 1'b0;
+    data_valid_i      = 1'b0;
+    if (last_block) wait (end_associate_o === 1'b1);
+    else repeat (AD_EAGER_GAP - 2) @(negedge clock_i);
+  endtask
+
   task automatic process_plaintext_block(
       input  logic [63:0] plaintext,
       output logic [63:0] ciphertext
@@ -232,6 +261,7 @@ module ascon_latency_tb;
     @(negedge clock_i);
     t_accept = -1; t_init = -1; t_ad = -1; t_pt = -1; t_tag = -1;
     init_accepts = 0; init_rises = 0; ad_rises = 0; pt_rises = 0; tag_rises = 0;
+    ad_direct = 0;
     measuring = 1'b1;
     key_i   = test_vectors[vector_index].key;
     nonce_i = test_vectors[vector_index].nonce;
@@ -241,7 +271,12 @@ module ascon_latency_tb;
     for (int byte_index = 0;
          byte_index < test_vectors[vector_index].ad.size();
          byte_index += 8) begin
-      process_associated_block(pack_block(test_vectors[vector_index].ad, byte_index));
+      if (eager_ad)
+        process_associated_block_eager(
+            pack_block(test_vectors[vector_index].ad, byte_index),
+            byte_index + 8 >= test_vectors[vector_index].ad.size());
+      else
+        process_associated_block(pack_block(test_vectors[vector_index].ad, byte_index));
     end
 
     // Como em ascon_tb.sv: o último bloco (com padding v1.2) é absorvido na
@@ -292,13 +327,16 @@ module ascon_latency_tb;
     pt_bytes  = (test_vectors[vector_index].pt.size() * 8 - padding_size) / 8;
 
     // Cada fase deve ter exatamente um início/fim observável por bloco.
-    if (init_accepts != 1 || init_rises != 1 || ad_rises != ad_blocks ||
+    // No modo EAGER_AD, só o último bloco de AD passa por idle_da.
+    if (init_accepts != 1 || init_rises != 1 ||
+        ad_rises != (eager_ad ? 1 : ad_blocks) ||
+        ad_direct != (eager_ad ? ad_blocks - 1 : 0) ||
         pt_rises != pt_blocks - 1 || tag_rises != 1 ||
         !(t_accept < t_init && t_init < t_ad && t_ad < t_pt && t_pt < t_tag)) begin
       protocol_errors++;
-      $display("[LAT_V12] PROTOCOL vector %0d accepts=%0d init=%0d ad=%0d pt=%0d tag=%0d",
+      $display("[LAT_V12] PROTOCOL vector %0d accepts=%0d init=%0d ad=%0d direct=%0d pt=%0d tag=%0d",
                test_vectors[vector_index].count, init_accepts, init_rises, ad_rises,
-               pt_rises, tag_rises);
+               ad_direct, pt_rises, tag_rises);
     end
 
     // vetor count ad_bytes pt_bytes ad_blocos pt_blocos total init ad pt fin ok
@@ -322,6 +360,7 @@ module ascon_latency_tb;
     prev_state = "";
     clear_controls();
 
+    eager_ad = $test$plusargs("EAGER_AD");
     if (!$value$plusargs("OUT=%s", output_name)) output_name = "latency_v12.txt";
     output_fd = $fopen(output_name, "w");
     if (!output_fd) $fatal(1, "Cannot open %s", output_name);
@@ -335,6 +374,8 @@ module ascon_latency_tb;
     end
     $fclose(output_fd);
 
+    if (eager_ad) $display("[LAT_V12] AD_MODE: EAGER");
+    else $display("[LAT_V12] AD_MODE: LEGACY");
     $display("[LAT_V12] CASES: %0d", VECTOR_COUNT);
     $display("[LAT_V12] PASSED: %0d", tests_passed);
     $display("[LAT_V12] FAILED: %0d", tests_failed);
