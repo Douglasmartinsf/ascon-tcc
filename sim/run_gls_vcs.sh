@@ -92,12 +92,17 @@ simulate_netlist() {
   shift 6
   local out_dir="$run_dir/$top"
   mkdir -p "$out_dir"
+  # O DC qualifica por borda os IOPATH de XOR, MUX e somadores, mas os modelos
+  # da SAED32 usam caminhos condicionais ao estado. Sem a conversão, o VCS
+  # aplica às duas bordas o último valor lido, sem aviso.
+  python3 "$project_dir/sim/tools/sdf_cond.py" "$cell_verilog" \
+    "$netlist/${top}_mapped.sdf" "$out_dir/${top}_cond.sdf"
   vcs -full64 -sverilog -timescale=1ns/1ps \
     -top "$tb_top" -top gls_saif_monitor \
     "+define+CLK_HALF_PERIOD=$half_period_ns" \
     "+define+GLS_DUT=$dut" \
     "+define+GLS_DUT_NAME=\"$dut\"" \
-    "+define+GLS_SDF=\"$netlist/${top}_mapped.sdf\"" \
+    "+define+GLS_SDF=\"$out_dir/${top}_cond.sdf\"" \
     "+define+GLS_SAIF=\"$top.saif\"" \
     ${extra_define:+"$extra_define"} \
     "${stimulus_defines[@]}" \
@@ -172,6 +177,7 @@ PY
     printf 'dc_run\t%s\n' "$dc_run"
     printf 'netlist_sha256\t%s\n' "$(sha256sum "$netlist/${top}_mapped.v" | cut -d' ' -f1)"
     printf 'sdf_sha256\t%s\n' "$(sha256sum "$netlist/${top}_mapped.sdf" | cut -d' ' -f1)"
+    printf 'sdf_cond_sha256\t%s\n' "$(sha256sum "$out_dir/${top}_cond.sdf" | cut -d' ' -f1)"
     printf 'saif\t%s\n' "$top.saif"
     printf 'saif_sha256\t%s\n' "$(sha256sum "$out_dir/$top.saif" | cut -d' ' -f1)"
     printf 'saif_instance\t%s\n' "${dut//./\/}"
