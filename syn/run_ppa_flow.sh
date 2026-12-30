@@ -5,8 +5,9 @@
 #   2. por topo: DC a 100 ns; em seguida a busca de frequência máxima dos dois
 #      topos em background, enquanto rodam DC a 20 ns e Formality da netlist
 #      de 100 ns;
-#   3. simulação das netlists de 100 ns com SDF e SAIF (sim/run_gls_vcs.sh);
-#   4. potência com a atividade da GLS (syn/run_power.sh);
+#   3. simulação das netlists de 100 ns com SDF e SAIF (sim/run_gls_vcs.sh) e,
+#      no v1.2, com a regra comum de envio (sim/run_gls_common_vcs.sh);
+#   4. potência com a atividade da GLS pela regra comum (syn/run_power.sh);
 #   5. coleta, com os IDs produzidos nesta execução.
 # Os IDs ficam em syn/log/ppa.XXXXXX/runs.tsv, junto com o log de cada passo.
 #
@@ -85,12 +86,19 @@ done
 gls="$(DC_RUN_ASCON=${dc100[ascon]} DC_RUN_AEAD128=${dc100[ascon_aead128]} \
   step gls gls ./sim/run_gls_vcs.sh | tail -n 1)"
 record gls - "$gls"
+# As tabelas publicadas usam a regra comum de envio. O testbench do AEAD128 já
+# a aplica; o v1.2 repete a simulação com envio antecipado de dados associados.
+gls_common="$(GLS_TOPS=ascon DC_RUN_ASCON=${dc100[ascon]} \
+  step gls_comum gls ./sim/run_gls_common_vcs.sh | tail -n 1)"
+record gls_comum ascon "$gls_common"
+declare -A power_gls=([ascon]="$gls_common" [ascon_aead128]="$gls")
 for top in "${tops[@]}"; do
-  power[$top]="$(TOP_MODULE=$top GLS_RUN=$gls step "power_$top" POWER ./syn/run_power.sh | tail -n 1)"
+  power[$top]="$(TOP_MODULE=$top GLS_RUN=${power_gls[$top]} step "power_$top" POWER ./syn/run_power.sh | tail -n 1)"
   record power "$top" "${power[$top]}"
 done
 
 collect=(python3 syn/tools/collect_ppa.py --latency "$latency" --gls "$gls"
+         --gls-ascon-comum "$gls_common"
          --out "${PPA_OUT:-results/synthesis}")
 for top in "${tops[@]}"; do
   collect+=(--dc-100 "$top=${dc100[$top]}" --dc-20 "$top=${dc20[$top]}"
