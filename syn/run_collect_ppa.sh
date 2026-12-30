@@ -12,36 +12,36 @@
 # Só lê relatórios; não executa DC, Formality nem VCS. O coletor valida as
 # execuções antes de gravar qualquer saída. Argumentos extras são repassados
 # ao script (ex.: --out tmp/ppa).
+# PPA_COMMON_RULE=1 gera as tabelas publicadas (regra comum de envio).
 set -euo pipefail
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$project_dir"
 
-legacy_power=ascon.power.2uHCFB
-latency=latency.NC23Il
+legacy_power=ascon.power.MxwTe9
+latency=latency.9btQwj
 common_args=()
 case "${PPA_COMMON_RULE:-0}" in
   0) ;;
   1)
-    legacy_power=ascon.power.WobbN1
-    latency=latency.jyl2CP
-    common_args+=(--gls-ascon-comum gls.7MmNB2)
+    legacy_power=ascon.power.lJ2MBb
+    common_args+=(--gls-ascon-comum gls.sPxF6G)
     ;;
   *) echo "PPA_COMMON_RULE deve ser 0 ou 1" >&2; exit 2 ;;
 esac
 
 exec python3 syn/tools/collect_ppa.py \
-  --dc-100 ascon=ascon.dc.1q9KM1 \
-  --dc-100 ascon_aead128=ascon_aead128.dc.KIpjgJ \
-  --dc-20 ascon=ascon.dc.KmqvN9 \
-  --dc-20 ascon_aead128=ascon_aead128.dc.xyTWuT \
-  --fmax ascon=ascon.fmax.UGaR39 \
-  --fmax ascon_aead128=ascon_aead128.fmax.z022vm \
-  --fm ascon=ascon.fm.gh80X1 \
-  --fm ascon_aead128=ascon_aead128.fm.y3oiWp \
+  --dc-100 ascon=ascon.dc.VFdmo9 \
+  --dc-100 ascon_aead128=ascon_aead128.dc.Eiq2d8 \
+  --dc-20 ascon=ascon.dc.z3vVFK \
+  --dc-20 ascon_aead128=ascon_aead128.dc.T9cQeu \
+  --fmax ascon=ascon.fmax.Qunki4 \
+  --fmax ascon_aead128=ascon_aead128.fmax.3oePun \
+  --fm ascon=ascon.fm.2q5KUj \
+  --fm ascon_aead128=ascon_aead128.fm.2tjwLD \
   --power "ascon=$legacy_power" \
-  --power ascon_aead128=ascon_aead128.power.GbruMF \
-  --gls gls.Z6eF7U \
+  --power ascon_aead128=ascon_aead128.power.aeLBG0 \
+  --gls gls.kLhg1H \
   --latency "$latency" \
   "${common_args[@]}" \
   "$@"
