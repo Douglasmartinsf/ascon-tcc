@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## v1.1.1
+
+- Correção de `syn/run_collect_ppa.sh`, que ainda apontava para as execuções da v1.0.0. As tabelas publicadas não mudam.
+- Uso da regra comum de envio em `syn/run_ppa_flow.sh`, como nas tabelas publicadas.
+- Conversão de SDF tolerante a espaços e com recusa de arcos por borda em formato não reconhecido. Os SDFs do trabalho têm conversão idêntica.
+- Registro da razão de energia a 10 MHz com entradas após a subida nos dois núcleos e da unidade da carga de saída.
+
 ## v1.1.0
 
 - Correção da carga de saída em `syn/script/ascon.sdc` de 0,045 para 45 fF. O SDC original usava 0,045 pF, e a biblioteca SAED32 usa fF.

@@ -10,7 +10,14 @@ Aplica `syn/run_power.sh` ao SAIF de uma GLS aprovada. A potência de relógio �
 | 50 MHz | 421,1 | 846,8 | 2,01× |
 | Menores períodos (18,0 e 12,5 ns) | 448,0 | 748,7 | 1,67× |
 
-O estímulo não é o mesmo em todos os pontos. A 20 e 18 ns, o legado usa entradas na descida (`gls.nXAZDL`, `gls.T9uIZS`), porque o produtor em +1 ns espera um ciclo a mais por conclusão e alonga a janela em cerca de 6%. O AEAD128 usa entradas 1 ns após a subida (`gls.BwkP3t`, `gls.nbwkgx`), pois reprova com entradas na descida a 20 ns. No AEAD128, a janela não muda com o estímulo a 100 ns. Com o mesmo estímulo em +1 ns nos dois núcleos, as razões são 1,95× a 50 MHz e 1,62× nos menores períodos.
+O estímulo não é o mesmo em todos os pontos. A 20 e 18 ns, o legado usa entradas na descida (`gls.nXAZDL`, `gls.T9uIZS`), porque o produtor em +1 ns espera um ciclo a mais por conclusão e alonga a janela em cerca de 6%. O AEAD128 usa entradas 1 ns após a subida (`gls.BwkP3t`, `gls.nbwkgx`), pois reprova com entradas na descida a 20 ns. No AEAD128, a janela não muda com o estímulo a 100 ns. Com o mesmo estímulo em +1 ns nos dois núcleos, as razões são 2,79× a 10 MHz, 1,95× a 50 MHz e 1,62× nos menores períodos.
+
+O ponto de 10 MHz com estímulo em +1 ns usa a simulação `gls.U1VE3D`, com as mesmas netlists de 100 ns:
+
+| Topo | Potência em `syn/log/` | Dinâmica (µW) | Fuga (µW) | Janela média (períodos) | Energia total (pJ/op) | Energia dinâmica (pJ/op) |
+|---|---|---:|---:|---:|---:|---:|
+| `ascon` | `ascon.power.VPkbzl` | 42,32 | 77,35 | 67,15 | 803,6 | 284,2 |
+| `ascon_aead128` | `ascon_aead128.power.cQnzvj` | 75,94 | 266,32 | 65,55 | 2.243,4 | 497,8 |
 
 As linhas de `ascon.dc.WSOuKt` e `ascon_aead128.dc.cjp9do` são as variantes de 20 ns com limite de transição de 0,8 ns, com estímulo em +1 ns nos dois núcleos: 437,6 e 859,4 pJ/op. São outros mapeamentos e não substituem os pontos da tabela.
 

@@ -309,8 +309,8 @@ O fluxo executa, nesta ordem:
 2. as sínteses de 100 ns dos dois topos;
 3. a busca de fmax dos dois topos em background, enquanto rodam as
    sínteses de 20 ns e o Formality;
-4. a simulação das netlists de 100 ns;
-5. a potência;
+4. a simulação das netlists de 100 ns, repetida no v1.2 com a regra comum de envio;
+5. a potência, com a atividade da regra comum;
 6. a coleta, com os IDs novos registrados em `syn/log/ppa.<id>/runs.tsv`.
 
 As etapas avulsas são:

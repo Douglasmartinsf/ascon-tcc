@@ -1,6 +1,6 @@
 # Evidências experimentais do TCC
 
-A bibliografia identifica a [linha de base de Ascon-128 v1.2](https://github.com/Douglasmartinsf/ascon-tcc/tree/cfa4edd144b43e6d9873cd025a9b5066068676c6/baselines/ascon-core-v1) e a versão `v1.1.0` deste repositório, com os resultados da monografia. A [revisão `b6be288`](https://github.com/Douglasmartinsf/ascon-tcc/tree/b6be2880de2fe3bd9edff7497f5bf62af68b05c6) e a `v1.0.0` preservam os resultados anteriores à [correção da carga de saída e do SDF](../results/synthesis/etapa-ppa.md#revisão-de-dezembro-de-2026). As notas por etapa registram como o inicializador e o datapath passaram a usar instâncias distintas de permutação.
+A bibliografia identifica a [linha de base de Ascon-128 v1.2](https://github.com/Douglasmartinsf/ascon-tcc/tree/cfa4edd144b43e6d9873cd025a9b5066068676c6/baselines/ascon-core-v1) e a versão `v1.1.1` deste repositório, com os resultados da monografia. A [revisão `b6be288`](https://github.com/Douglasmartinsf/ascon-tcc/tree/b6be2880de2fe3bd9edff7497f5bf62af68b05c6) e a `v1.0.0` preservam os resultados anteriores à [correção da carga de saída e do SDF](../results/synthesis/etapa-ppa.md#revisão-de-dezembro-de-2026). As notas por etapa registram como o inicializador e o datapath passaram a usar instâncias distintas de permutação.
 
 ## Onde conferir as tabelas
 
@@ -12,11 +12,11 @@ A bibliografia identifica a [linha de base de Ascon-128 v1.2](https://github.com
 | 5 | [Tamanhos de referência GMU](../results/revisao-caps-5-6/latencia-gmu.md) |
 | 6 | [GLS de referência](../results/synthesis/ppa-regra-comum.md) e [variação do instante de estímulo](../results/revisao-caps-5-6/gls-estimulo-sdc.md) |
 | 7 a 9 | [Mapeamento](../results/synthesis/etapa-ppa.md), [área por bloco](../results/synthesis/ppa_blocos.csv) e [classificação funcional](../results/revisao-caps-5-6/area-causa.md) |
-| 10 | [Sínteses por período](../results/synthesis/ppa.csv) e [sensibilidade ao modelo de fio](../results/revisao-caps-5-6/modelo-fio.md) |
-| 11 | [Potência e energia a 10 MHz](../results/synthesis/ppa-regra-comum.csv) nas janelas ativas |
+| 10 | [Sínteses por período](../results/synthesis/ppa.csv), [simulações com atrasos](../results/revisao-caps-5-6/gls-estimulo-sdc.md) e [sensibilidade ao modelo de fio](../results/revisao-caps-5-6/modelo-fio.md) |
+| 11 | [Potência e energia a 10 MHz](../results/synthesis/ppa-regra-comum.csv) nas janelas ativas. As parcelas interna, de chaveamento e da rede de relógio estão em [ppa.csv](../results/synthesis/ppa.csv). |
 | 12 | [Energia por frequência](../results/revisao-caps-5-6/energia-frequencia.md) |
 | 13 | [Perfis de carga](../results/revisao-caps-5-6/energia-perfis.md) e [reset por operação](../results/revisao-caps-5-6/reset-harmonizado.md) |
-| 14 | Cruze a [área mapeada](../results/synthesis/etapa-ppa.md) com as vazões das tabelas 3 e 4. Para obter bit/ciclo/kGE, divida a vazão em bit/ciclo pela área em milhares de portas equivalentes. |
+| 14 | Cruze a [área mapeada](../results/synthesis/etapa-ppa.md) com as vazões das tabelas 3 e 4. Para obter bit/ciclo/kGE, divida a vazão em bit/ciclo pela área em milhares de portas equivalentes. As frequências dos menores períodos vêm da tabela 10, e as energias, da tabela 11. |
 
 ## Limites da comparação
 

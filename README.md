@@ -51,7 +51,7 @@ Nas 800 operações curtas, o AEAD128 consumiu em média 4% mais ciclos. Em regi
 
 Figueiró, Douglas Martins. *Implementação e avaliação de desempenho, área e energia de um núcleo de cifração Ascon-AEAD128 em hardware*. Universidade Federal de Santa Maria, 2026. [Metadados de citação](CITATION.cff) · [Histórico](CHANGELOG.md).
 
-Para reproduzir os resultados da monografia, cite a versão `v1.1.0`. A `v1.0.0` contém os resultados anteriores à correção da carga de saída e da anotação do SDF, descrita no [histórico](CHANGELOG.md). Para uma adaptação, informe o commit utilizado. A [licença dos vetores](sim/vectors/ascon-aead128/LICENSE) acompanha os KATs. Este repositório não declara uma licença geral para o conjunto do código.
+Para reproduzir os resultados da monografia, cite a versão `v1.1.1`. A `v1.0.0` contém os resultados anteriores à correção da carga de saída e da anotação do SDF, descrita no [histórico](CHANGELOG.md). Para uma adaptação, informe o commit utilizado. A [licença dos vetores](sim/vectors/ascon-aead128/LICENSE) acompanha os KATs. Este repositório não declara uma licença geral para o conjunto do código.
 
 ## Integridade da cópia
 

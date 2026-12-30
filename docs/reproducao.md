@@ -28,7 +28,7 @@ Para testar apenas as portas públicas no modo padrão, use `./sim/run_top_vcs.s
 
 ## 3. Mapeamento, equivalência e potência
 
-Configure Design Compiler, Formality e VCS. Exporte `TARGET_DB` com o caminho absoluto de `saed32hvt_ss0p75v125c.db` e `CELL_VERILOG` com o arquivo de modelos correspondente. Esses arquivos são externos. A simulação com atrasos converte o SDF com `sim/tools/sdf_cond.py`, chamado por `sim/run_gls_vcs.sh`. Confira o hash da biblioteca e as versões no [relatório de síntese](../results/synthesis/etapa-ppa.md).
+Configure Design Compiler, Formality e VCS. Exporte `TARGET_DB` com o caminho absoluto de `saed32hvt_ss0p75v125c.db` e `CELL_VERILOG` com o arquivo de modelos correspondente. Esses arquivos são externos. A simulação com atrasos converte o SDF com `sim/tools/sdf_cond.py`, chamado por `sim/run_gls_vcs.sh`. O SDC supõe capacitância em fF, unidade da SAED32. Com uma biblioteca em pF, troque `output_load` de 45 para 0,045. Confira o hash da biblioteca e as versões no [relatório de síntese](../results/synthesis/etapa-ppa.md).
 
 Para mapear um único topo, escolha `TOP_MODULE=ascon ./syn/run_dc.sh` ou `TOP_MODULE=ascon_aead128 ./syn/run_dc.sh`. Para o fluxo de referência dos dois topos, use um diretório novo e preserve as tabelas publicadas.
 
@@ -42,7 +42,7 @@ Consulte `runs.tsv` e `collect.cmd` na pasta criada em `syn/log/ppa.*`. A busca 
 
 ## 4. Regra comum de envio
 
-O fluxo de referência usa o produtor original na GLS do legado. Para reproduzir a comparação do TCC, repita a GLS do legado com envio antecipado e recalcule sua potência. Defina as variáveis abaixo com os IDs locais, sem o prefixo da pasta. Use a síntese de 100 ns. Após cada comando, registre o novo identificador antes de prosseguir.
+O `run_ppa_flow.sh` já repete a simulação do legado com envio antecipado e usa essa atividade na potência e nas tabelas. Os comandos abaixo refazem só essa etapa e geram o CSV resumido. Defina as variáveis com os IDs locais, sem o prefixo da pasta. Use a síntese de 100 ns. Após cada comando, registre o novo identificador antes de prosseguir.
 
 ```bash
 GLS_TOPS=ascon DC_RUN_ASCON="${DC_LEGADO:?}" ./sim/run_gls_common_vcs.sh
@@ -52,4 +52,4 @@ python3 syn/tools/collect_ppa_common.py --latency "${LATENCIA:?}" \
   --out "${destino:?}/ppa-regra-comum.csv"
 ```
 
-Use para AEAD128 os IDs da GLS e da potência do fluxo de referência, que já aplica a regra comum. Compare o CSV com a [tabela publicada](../results/synthesis/ppa-regra-comum.csv). O comando `PPA_COMMON_RULE=1 ./syn/run_collect_ppa.sh` depende dos logs históricos da máquina original. Um clone novo não contém esses logs.
+Use para AEAD128 os IDs da GLS e da potência do fluxo de referência, que já aplica a regra comum. Compare o CSV com a [tabela publicada](../results/synthesis/ppa-regra-comum.csv). O comando `PPA_COMMON_RULE=1 ./syn/run_collect_ppa.sh` regenera as tabelas publicadas a partir dos logs da máquina original. Um clone novo não contém esses logs.
