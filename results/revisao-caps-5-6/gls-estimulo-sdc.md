@@ -1,22 +1,38 @@
 # A1 — GLS com estímulo do SDC
 
+As execuções usam carga de saída de 45 fF e SDF convertido por `sim/tools/sdf_cond.py`, conforme o [relatório PPA](../synthesis/etapa-ppa.md#revisão-de-dezembro-de-2026).
+
 Com `GLS_STIMULUS=sdc`, as entradas funcionais são apresentadas 1 ns após a subida. O legado usa uma cópia patcheada e aguarda a baixa do pulso anterior de conclusão de TC. O AEAD128 usa um define e preserva a leitura das saídas na descida. Os números de setup e hold contam mensagens emitidas pelo VCS, inclusive checagens condicionais do mesmo registrador.
 
-Os dois topos passaram 800/800 a 100 ns, sem mensagens de setup ou hold. A janela média do legado passou de 63,06 para 67,14 períodos com o estímulo em +1 ns, pois o produtor espera o próximo instante de aplicação depois de observar as conclusões. A 20 ns, o legado passou 649/800 e registrou 558 mensagens de setup. A 17,9 ns, o legado registrou 2.400 mensagens de setup e teve timeout antes de validar uma operação. A 12,2 ns, o AEAD128 completou 800 janelas sem validar uma operação e registrou 19.185 mensagens de setup. Esses pontos reprovados registraram zero mensagens de hold. O AEAD128 passou 800/800 a 20 ns tanto na netlist de referência quanto na variante de transição máxima de 0,8 ns. O remapeamento a 12,2 ns manteve violações de setup. A contagem de DRVs da variante usa o limite mais restritivo de 0,8 ns.
+| Netlist | Entradas 1 ns após a subida | Entradas na descida |
+|---|---|---|
+| v1.2, 100 ns | 800/800 | 800/800 |
+| v1.2, 20 ns | 800/800 | 800/800 |
+| v1.2, 18 ns | 800/800 | 800/800 |
+| AEAD128, 100 ns | 800/800 | 800/800 |
+| AEAD128, 20 ns | 800/800 | reprovada, 111 mensagens de setup |
+| AEAD128, 12,5 ns | 800/800 | não executada |
 
-A primeira tentativa do produtor legado a +1 ns perdeu a referência do pulso de conclusão após 256 operações a 100 ns (`gls.Gg0lKx`). O diagnóstico de uma operação (`gls.J6pJrQ`, `gls.RPty8P`) mostrou um pulso anterior ainda alto após a retirada de valid. Duas tentativas legadas obsoletas foram encerradas (`gls.7oM0Bh`, `gls.4TzbWM`).
+As execuções aprovadas não registraram mensagens de setup ou hold. As duas de 100 ns com entradas na descida são as de referência e constam em [ppa.csv](../synthesis/ppa.csv). A janela média do legado a 100 ns passa de 63,07 para 67,15 períodos com o estímulo em +1 ns, pois o produtor espera o próximo instante de aplicação depois de observar as conclusões.
 
-Em 20 ns, as sínteses incrementais `ascon.dc.Zb4hwI` e `ascon_aead128.dc.Yc7oT2` produziram netlist e SDF, mas o cálculo de área no runner interrompeu a aprovação. A alternativa de transição máxima de 0,8 ns manteve DRVs sob o novo limite. Formality foi executado nas remapeadas válidas. Os IDs FM foram `syn/log/ascon.fm.x8QJYO`, `syn/log/ascon.fm.wuc05B`, `syn/log/ascon_aead128.fm.QNy4uv`, `syn/log/ascon_aead128.fm.7t0jKY`.
+**AEAD128 a 20 ns com entradas na descida.** A simulação excedeu o tempo de espera na primeira operação. As 111 mensagens ocorreram em uma única borda, em 37 registradores da permutação do inicializador. Na análise estática da mesma netlist, o pior caminho das entradas até esses registradores tem folga de +2,87 ns com o atraso de entrada de 1 ns do SDC e de −6,13 ns com 10 ns, equivalente à aplicação na descida. A falha é compatível com o orçamento de entrada da síntese.
+
+**Variantes com limite de transição de 0,8 ns.** As duas variantes de 20 ns e a do AEAD128 a 12,5 ns passaram 800/800. A do v1.2 a 18 ns não atende setup na síntese (WNS de −0,568 ns) e passou 726/800, com 222 mensagens de setup. A contagem de violações de transição das variantes usa o limite de 0,8 ns, mais restritivo. O Formality não foi repetido para essas variantes nesta rodada.
+
+**Resultados anteriores.** Antes da conversão do SDF, o legado passava 649/800 a 20 ns, e as duas netlists de menor período não validavam nenhuma operação. Com o SDF convertido, essas mesmas netlists passaram 800/800, sem violações. As falhas vinham da anotação dos arcos por borda.
 
 | Topo | DC em `syn/log/` | GLS em `sim/work/` | SHA-256 netlist | SHA-256 SDF | SHA-256 SAIF |
 |---|---|---|---|---|---|
-| `ascon` | `ascon.dc.KmqvN9` | `gls.UnqdGx` | `36f5d2b798fa31eeb13f28a9c2e04de80d4d05969c3a0a87b3d3b10239d50dd3` | `8e11036f5a4549b69f18a8fae38403a5b97473a08bdfdfa943255d8cd8546e84` | `af1ac9de8c0b033ad404ca739cca85cb07366b12322eff3415ce3bb2823e9cfe` |
-| `ascon` | `ascon.dc.4a67sK` | `gls.bESXOX` | `2acb5be43c5e1eb8b13640288622f520dbf080afb29163a730bc279f51f3e6db` | `671ea845ac8225be429f8cf7a2785558f3ef87a705a34f86279fa4dae69ade6e` | `4ad066336327f282a3ba17ab90fdfa45430993d4eed2f85d856db0e048d430d4` |
-| `ascon` | `ascon.dc.1q9KM1` | `gls.wYfxuF` | `d534fa5dc8b1875f1f319d6b24ba423578be45bb08d848a02db1e7900b6f348a` | `c260d09e31ae4bbfd52c9635615954d768dfe25981eaa32c28590ca90013cf24` | `1ecc159c5bf2e6faffa93dd882ebd4d792b9537ab5f37b719334c0542efb06e2` |
-| `ascon_aead128` | `ascon_aead128.dc.xyTWuT` | `gls.7oM0Bh` | `235dcd75e6cc5467009ad84067ca6a080ec445058207dce7f53ba7abab627127` | `5bb9e4e350d8f23e7c24b7f0bf7930509fc617d1c8ca8a387b398d5d3acfcbdb` | `8d0d59c8599ea7d16dadfd11d9255cb8df264665ad7d819508d9af6e3a527f2e` |
-| `ascon_aead128` | `ascon_aead128.dc.hjsdiQ` | `gls.RotCXP` | `9f8325a4a109628f47cb8da2d88e422094d12d85a9e79476213cafee94754eb0` | `d181e79c2182898e7c6a595dab118fadd0f5ec146a36cebcba3040c28289450f` | `0d972b931e821914776457c023ef80675d9fe70e3bc6b0889b7497265a2ea587` |
-| `ascon_aead128` | `ascon_aead128.dc.KIpjgJ` | `gls.ImYKUI` | `39dc7b6443a6cc0b25a5109e360b3917d5504aca4654181dbc38ef4c05dd0445` | `67d49c480b803b9ee9da8b7d373aa59765c6bc59714a360ead06b6895b90b695` | `fe6ab6f3383e3e9967edd0335468981b76a8fc2af1a29c4d99430ecfa6ec3cd3` |
-| `ascon` | `ascon.dc.mVGGaG` | `revisao_drv.G6vpbm/gls.SpRa6h` | `a54cfe2775b7d5bbb9859e40eb2bb3749ff3af1d617e36e17d38ba0dc97f15a0` | `c545335e6b0c7ec443d69ef9623ddfcc09c471426a50f62d78590d74fa045cd8` | — |
-| `ascon` | `ascon.dc.fm47NH` | `revisao_drv.oW9Z8L/gls.K7eAu3` | `6cadc333b6ca28af59a9004affa72b15f48e0c98f3418c454d00034a5d3f70fd` | `790d8bfb2a703b884ceb0c56b85bcaadf35c9afc8ed00f1fd809e4f24abc304b` | `744d17a94c139f34da1703914c7c65955c205a87bea584a8111d551eefbaf380` |
-| `ascon_aead128` | `ascon_aead128.dc.1CjrIf` | `revisao_drv.AkPAVv/gls.RJhUhu` | `27c337d94a638fbb13990f7ba646cd226e26367c57f4c1ae03607f4c8248fedc` | `d025f6d99c4403ec6f1432f60809c79ef12d67789b76abd00c8da14990f79516` | `a80253c51809916581439828d2165936567e21377f772dbce5fcd0dd4714bddc` |
-| `ascon_aead128` | `ascon_aead128.dc.qsH2cY` | `revisao_drv.3B2uGv/gls.hu2TEl` | `76cead9fe90cfd9780353b127b3c2a434118e2ae91db78d053e2cc84797f8f58` | `ebbc1d316dfc49c4b028a85b092f15783d29a57bb2961bdf73bb0bcfec32dfa8` | `198c5e064753e150ed80d3c1ea6167b00c27fe03c7dd85b080ef10c56f29c637` |
+| `ascon` | `ascon.dc.z3vVFK` | `gls.BwkP3t` | `5ace42c2ecc393ee32434ab48961215f87ee4ac5137bb74bf8f3d3be61200f08` | `899791d7dd712605455f694ecd8ef1404894f8b4b1cb5a3905f9e7444794e155` | `44eacbba125d7bd07d4c07273c97a40d14dcc5f85cfc177adeb0cbb4ca83f650` |
+| `ascon` | `ascon.dc.k41JbQ` | `gls.X3ihMW` | `64c8c8161c5f3cad5cd31895a567b987ba1f79bf1136d7843767e3431541a896` | `26d30081a7c478971ebdac375403ef87b8b8a915ca9b00b05eb2ba311a10e09a` | `11ba5b1deabf91735aceb2dfbcfd52f85a133b96041c93a58929153130ad1533` |
+| `ascon` | `ascon.dc.VFdmo9` | `gls.U1VE3D` | `7cd3b07cbcc670d9f0e2e0556460fa2021300b3f225ef0ffe0f8b1827ca1d3d9` | `0e223bc34001ad36234c7cd290ae229bb81af58a39b6b63b3202e5a12286e952` | `9aa6674d72f3930c8c32d7bcc27f6fa91efc868388b609f6f9b25ea53fdb0fd6` |
+| `ascon_aead128` | `ascon_aead128.dc.T9cQeu` | `gls.BwkP3t` | `36d184c463dbd3cc37c5cab7e5f7e11abe8b56a4eae826f6eb862ae5ce5df5a8` | `26ec6bbad9739f191a379ac78c01cb073203d1a4e989756a6a51a2f540237afa` | `4f1b4e7dd3d00b4c70f147d008fa813859d7d65d6482b129f5ef58d8faf0e072` |
+| `ascon_aead128` | `ascon_aead128.dc.fiRHL2` | `gls.nbwkgx` | `198c93040d858c7f6727a8356382f195243bec9955caf4c9363a3825dc620ad4` | `22a4f7d9e9785da6039805392042fdfae92b09ee26058bf7b0e19a1b5b186565` | `4207f51aed2a4d1043dae12f0ade7db1cb0b399409ec83f35cad8cb8512d6f6a` |
+| `ascon_aead128` | `ascon_aead128.dc.Eiq2d8` | `gls.U1VE3D` | `03b4d8cf6b6898ce2482441a905bf55dce9f16d37c3b2cc6e9de31e1d5c69ff3` | `c6c589708d4ae8fc1c82d681e9bd9fb84f46575596deca961684a5770a0a799f` | `a9c378657bddfd46ff52aa91b6520524cc1f62bd7946bd8fe4f28d9a95f4ee43` |
+| `ascon` | `ascon.dc.WSOuKt` | `gls.YWKr5U` | `6df6561fc28e7fb344388d6e833fdb12784ca9786803c91f19276312aae079ee` | `484c5ad940bcddd92c364c056db00f50e5db75ee981cd47aa795c957f906ff3f` | `76c5caaf9688f1ecfb650598f38911073c72ca4efd79eb83c45463a2357525cd` |
+| `ascon` | `ascon.dc.zX35tx` | `gls.p6gjJA` | `46ce6164670509c79a4fdc1f0609ac14354ef9cb7d4a5d9493eccf7f5068ae17` | `52d2885687deb366eba01eeb39ab03a725af423c95c80163059a6b4123ae509d` | — |
+| `ascon_aead128` | `ascon_aead128.dc.cjp9do` | `gls.gD7lCW` | `c2aef1ca9c2f9714eae0b7599b212425419b4ff1f2600d34ca175143640b5920` | `4d625a7ae45e4da1cdc380791614d406fb1b208e9254c9b4ba45d1334e5a1e5d` | `b63702a2b875b31697ba4ec90b5b9d441990c83c118748512db2cbd4c20ce8bb` |
+| `ascon_aead128` | `ascon_aead128.dc.kVz398` | `gls.x2yxtR` | `6f66a21a123f08238f53e4e932b08b1e96ae6e9a4f1d2617da4ac8d9e25363e3` | `bfe0dd7bf3d95f7ac0af61dd08c3a8d2b90d76ca7a918a9a41e2469cc3dc145f` | `093778ee8ad4b46137e0d27dd5a7ceb4e2b1a11a3d6f4d772790cbd508aa99ba` |
+| `ascon` | `ascon.dc.z3vVFK` | `gls.nXAZDL` | `5ace42c2ecc393ee32434ab48961215f87ee4ac5137bb74bf8f3d3be61200f08` | `899791d7dd712605455f694ecd8ef1404894f8b4b1cb5a3905f9e7444794e155` | `d18ba8ee92cd421f0e9f7ccf566c9ee6f2b652a144fa70adf71602ef4d3c2aad` |
+| `ascon_aead128` | `ascon_aead128.dc.T9cQeu` | `gls.nXAZDL` | `36d184c463dbd3cc37c5cab7e5f7e11abe8b56a4eae826f6eb862ae5ce5df5a8` | `26ec6bbad9739f191a379ac78c01cb073203d1a4e989756a6a51a2f540237afa` | — |
+| `ascon` | `ascon.dc.k41JbQ` | `gls.T9uIZS` | `64c8c8161c5f3cad5cd31895a567b987ba1f79bf1136d7843767e3431541a896` | `26d30081a7c478971ebdac375403ef87b8b8a915ca9b00b05eb2ba311a10e09a` | `0fb77b29b740fcfca8a3486a720a820329b151223b5679e1956df502f12837be` |

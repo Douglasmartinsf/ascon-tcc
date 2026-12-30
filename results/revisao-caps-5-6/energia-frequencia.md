@@ -1,13 +1,26 @@
 # A2 — Potência e energia por frequência
 
-Aplica `syn/run_power.sh` ao SAIF de uma GLS aprovada. A potência de relógio é o total do grupo `clock_network`. A energia por operação é potência em µW × duração média da janela em ns × 0,001. Os pontos de 100 ns usam a regra comum de referência. A netlist de referência do AEAD128 a 20 ns estimou 634,51 µW e 832,82 pJ/op, com 493,37 pJ dinâmicos. A variante do AEAD128 com limite de 0,8 ns passou a 20 ns e consumiu 844,98 pJ/op, dos quais 505,59 pJ dinâmicos. Esse valor pertence ao novo mapeamento. Campos vazios indicam ausência de uma medição de potência validada. Execuções DC de potência disponíveis: `syn/log/ascon_aead128.power.hjg0Dp`, `syn/log/ascon_aead128.power.xmdr9d`, `syn/log/ascon.power.WobbN1`, `syn/log/ascon_aead128.power.GbruMF`.
+As execuções usam carga de saída de 45 fF e SDF convertido por `sim/tools/sdf_cond.py`, conforme o [relatório PPA](../synthesis/etapa-ppa.md#revisão-de-dezembro-de-2026).
+
+Aplica `syn/run_power.sh` ao SAIF de uma GLS aprovada. A potência de relógio é o total do grupo `clock_network`. A energia por operação é potência em µW × duração média da janela em ns × 0,001. Os pontos de 100 ns usam a regra comum de referência.
+
+| Condição | v1.2 (pJ/op) | AEAD128 (pJ/op) | Razão |
+|---|---:|---:|---:|
+| 10 MHz | 765,5 | 2.242,4 | 2,93× |
+| 50 MHz | 421,1 | 846,8 | 2,01× |
+| Menores períodos (18,0 e 12,5 ns) | 448,0 | 748,7 | 1,67× |
+
+O estímulo não é o mesmo em todos os pontos. A 20 e 18 ns, o legado usa entradas na descida (`gls.nXAZDL`, `gls.T9uIZS`), porque o produtor em +1 ns espera um ciclo a mais por conclusão e alonga a janela em cerca de 6%. O AEAD128 usa entradas 1 ns após a subida (`gls.BwkP3t`, `gls.nbwkgx`), pois reprova com entradas na descida a 20 ns. No AEAD128, a janela não muda com o estímulo a 100 ns. Com o mesmo estímulo em +1 ns nos dois núcleos, as razões são 1,95× a 50 MHz e 1,62× nos menores períodos.
+
+As linhas de `ascon.dc.WSOuKt` e `ascon_aead128.dc.cjp9do` são as variantes de 20 ns com limite de transição de 0,8 ns, com estímulo em +1 ns nos dois núcleos: 437,6 e 859,4 pJ/op. São outros mapeamentos e não substituem os pontos da tabela.
 
 | Topo | DC em `syn/log/` | GLS em `sim/work/` | SHA-256 netlist | SHA-256 SDF | SHA-256 SAIF |
 |---|---|---|---|---|---|
-| `ascon` | `ascon.dc.KmqvN9` | `gls.UnqdGx` | `36f5d2b798fa31eeb13f28a9c2e04de80d4d05969c3a0a87b3d3b10239d50dd3` | `8e11036f5a4549b69f18a8fae38403a5b97473a08bdfdfa943255d8cd8546e84` | `af1ac9de8c0b033ad404ca739cca85cb07366b12322eff3415ce3bb2823e9cfe` |
-| `ascon` | `ascon.dc.4a67sK` | `gls.bESXOX` | `2acb5be43c5e1eb8b13640288622f520dbf080afb29163a730bc279f51f3e6db` | `671ea845ac8225be429f8cf7a2785558f3ef87a705a34f86279fa4dae69ade6e` | `4ad066336327f282a3ba17ab90fdfa45430993d4eed2f85d856db0e048d430d4` |
-| `ascon_aead128` | `ascon_aead128.dc.xyTWuT` | `gls.7oM0Bh` | `235dcd75e6cc5467009ad84067ca6a080ec445058207dce7f53ba7abab627127` | `5bb9e4e350d8f23e7c24b7f0bf7930509fc617d1c8ca8a387b398d5d3acfcbdb` | `8d0d59c8599ea7d16dadfd11d9255cb8df264665ad7d819508d9af6e3a527f2e` |
-| `ascon_aead128` | `ascon_aead128.dc.hjsdiQ` | `gls.RotCXP` | `9f8325a4a109628f47cb8da2d88e422094d12d85a9e79476213cafee94754eb0` | `d181e79c2182898e7c6a595dab118fadd0f5ec146a36cebcba3040c28289450f` | `0d972b931e821914776457c023ef80675d9fe70e3bc6b0889b7497265a2ea587` |
-| `ascon_aead128` | `ascon_aead128.dc.1CjrIf` | `gls.RJhUhu` | `27c337d94a638fbb13990f7ba646cd226e26367c57f4c1ae03607f4c8248fedc` | `d025f6d99c4403ec6f1432f60809c79ef12d67789b76abd00c8da14990f79516` | `a80253c51809916581439828d2165936567e21377f772dbce5fcd0dd4714bddc` |
-| `ascon` | `ascon.dc.1q9KM1` | `gls.7MmNB2` | `d534fa5dc8b1875f1f319d6b24ba423578be45bb08d848a02db1e7900b6f348a` | `c260d09e31ae4bbfd52c9635615954d768dfe25981eaa32c28590ca90013cf24` | `66a8ac04a9230e0550797806e93dba329a0c2ffa867d4aae18a1193201672ac9` |
-| `ascon_aead128` | `ascon_aead128.dc.KIpjgJ` | `gls.Z6eF7U` | `39dc7b6443a6cc0b25a5109e360b3917d5504aca4654181dbc38ef4c05dd0445` | `67d49c480b803b9ee9da8b7d373aa59765c6bc59714a360ead06b6895b90b695` | `f9095a5d828afea969a3de88c3cdbb818f9692d031507121ec99eea9ec5ba09a` |
+| `ascon` | `ascon.dc.z3vVFK` | `gls.nXAZDL` | `5ace42c2ecc393ee32434ab48961215f87ee4ac5137bb74bf8f3d3be61200f08` | `899791d7dd712605455f694ecd8ef1404894f8b4b1cb5a3905f9e7444794e155` | `d18ba8ee92cd421f0e9f7ccf566c9ee6f2b652a144fa70adf71602ef4d3c2aad` |
+| `ascon` | `ascon.dc.k41JbQ` | `gls.T9uIZS` | `64c8c8161c5f3cad5cd31895a567b987ba1f79bf1136d7843767e3431541a896` | `26d30081a7c478971ebdac375403ef87b8b8a915ca9b00b05eb2ba311a10e09a` | `0fb77b29b740fcfca8a3486a720a820329b151223b5679e1956df502f12837be` |
+| `ascon_aead128` | `ascon_aead128.dc.T9cQeu` | `gls.BwkP3t` | `36d184c463dbd3cc37c5cab7e5f7e11abe8b56a4eae826f6eb862ae5ce5df5a8` | `26ec6bbad9739f191a379ac78c01cb073203d1a4e989756a6a51a2f540237afa` | `4f1b4e7dd3d00b4c70f147d008fa813859d7d65d6482b129f5ef58d8faf0e072` |
+| `ascon_aead128` | `ascon_aead128.dc.fiRHL2` | `gls.nbwkgx` | `198c93040d858c7f6727a8356382f195243bec9955caf4c9363a3825dc620ad4` | `22a4f7d9e9785da6039805392042fdfae92b09ee26058bf7b0e19a1b5b186565` | `4207f51aed2a4d1043dae12f0ade7db1cb0b399409ec83f35cad8cb8512d6f6a` |
+| `ascon` | `ascon.dc.WSOuKt` | `gls.YWKr5U` | `6df6561fc28e7fb344388d6e833fdb12784ca9786803c91f19276312aae079ee` | `484c5ad940bcddd92c364c056db00f50e5db75ee981cd47aa795c957f906ff3f` | `76c5caaf9688f1ecfb650598f38911073c72ca4efd79eb83c45463a2357525cd` |
+| `ascon_aead128` | `ascon_aead128.dc.cjp9do` | `gls.gD7lCW` | `c2aef1ca9c2f9714eae0b7599b212425419b4ff1f2600d34ca175143640b5920` | `4d625a7ae45e4da1cdc380791614d406fb1b208e9254c9b4ba45d1334e5a1e5d` | `b63702a2b875b31697ba4ec90b5b9d441990c83c118748512db2cbd4c20ce8bb` |
+| `ascon` | `ascon.dc.VFdmo9` | `gls.sPxF6G` | `7cd3b07cbcc670d9f0e2e0556460fa2021300b3f225ef0ffe0f8b1827ca1d3d9` | `0e223bc34001ad36234c7cd290ae229bb81af58a39b6b63b3202e5a12286e952` | `be81ede99a189ffb1415080f4069dbf4f7eafa3b321b7741192a48daa51cbeca` |
+| `ascon_aead128` | `ascon_aead128.dc.Eiq2d8` | `gls.kLhg1H` | `03b4d8cf6b6898ce2482441a905bf55dce9f16d37c3b2cc6e9de31e1d5c69ff3` | `c6c589708d4ae8fc1c82d681e9bd9fb84f46575596deca961684a5770a0a799f` | `a9415013906b8b954582d11235943c51bcf9b36bae418bbd69e6ee9181959f57` |

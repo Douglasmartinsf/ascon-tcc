@@ -1,5 +1,5 @@
 top,dc_run,gls_run,periodo_ns,p_interna_uW,p_chaveamento_uW,p_fuga_uW,p_total_uW,p_relogio_uW,ciclos_media_op,energia_dinamica_pJ_op,energia_fuga_pJ_op,energia_total_pJ_op,politica_reset
-ascon,ascon.dc.1q9KM1,gls.7MmNB2,100,34.94510,8.90380,71.51880,115.36770,15.50640,63.06407,276.52901,451.02666,727.55567,por_operacao
-ascon_aead128,ascon_aead128.dc.KIpjgJ,gls.Z6eF7U,100,68.93260,6.14320,258.44310,333.51900,58.45950,65.54953,492.11900,1694.08237,2186.20137,somente_inicial
-ascon,ascon.dc.1q9KM1,gls.tAIcfq,100,34.94510,8.90380,71.51880,115.36770,15.50640,63.06407,276.52901,451.02666,727.55567,por_operacao
-ascon_aead128,ascon_aead128.dc.KIpjgJ,gls.tAIcfq,100,68.77870,6.08280,256.56880,331.43030,58.45950,65.54953,490.71361,1681.79643,2172.51004,por_operacao
+ascon,ascon.dc.VFdmo9,gls.sPxF6G,100,34.72720,9.33880,77.30280,121.36880,15.50490,63.06970,277.92294,487.54644,765.46938,por_operacao
+ascon_aead128,ascon_aead128.dc.Eiq2d8,gls.kLhg1H,100,69.14740,6.63110,266.32800,342.10650,58.45990,65.54794,496.71246,1745.72518,2242.43763,somente_inicial
+ascon,ascon.dc.VFdmo9,gls.uGxgWA,100,34.72720,9.33880,77.30280,121.36880,15.50490,63.06970,277.92294,487.54644,765.46938,por_operacao
+ascon_aead128,ascon_aead128.dc.Eiq2d8,gls.uGxgWA,100,68.96280,6.43280,264.43900,339.83460,58.45990,65.54794,494.20263,1733.34317,2227.54580,por_operacao
