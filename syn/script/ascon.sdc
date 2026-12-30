@@ -5,7 +5,8 @@ set clock_uncertainty_ns   0.25
 set clock_latency_ns       0.35
 set input_delay_ns         1.0
 set output_delay_ns        2.958
-set output_load            0.045
+# A biblioteca SAED32 usa fF: 45 fF equivalem aos 0,045 pF do SDC original.
+set output_load           45.0
 
 # Nomes de portas dos núcleos locais, com adaptação para a referência externa.
 if {![info exists clock_port]} { set clock_port clock_i }
