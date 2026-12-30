@@ -18,7 +18,10 @@ import sys
 
 MODULE = re.compile(r"^module\s+(\w+)\s*\(.*?^endmodule", re.M | re.S)
 PATH = re.compile(r"if\s*\(([^;]*?)\)\s*\(\s*(\w+)\s*([+-])=>\s*(\w+)\s*\)\s*=", re.S)
-EDGE = re.compile(r"^(\s*)\(IOPATH \((posedge|negedge) (\w+)\) (\w+) (\([^()]*\)) (\([^()]*\))\)\s*$")
+EDGE = re.compile(r"^(\s*)\(\s*IOPATH\s*\(\s*(posedge|negedge)\s+(\w+)\s*\)\s*(\w+)\s*"
+                  r"(\([^()]*\))\s*(\([^()]*\))\s*\)\s*$")
+EDGE_PORT = re.compile(r"\(\s*(posedge|negedge)\b")
+SEQUENTIAL = re.compile(r"S?DFF|(C?LATCH|LAR|LAS|LNAN|CG|AODFF|RDFF|RSDFF)")
 
 
 def main():
@@ -37,7 +40,8 @@ def main():
             arc = EDGE.match(line)
             # Os flip-flops têm caminhos sensíveis a borda no próprio modelo.
             if not arc or (cell, arc[3], arc[4]) not in models:
-                if arc and not re.match(r"S?DFF|(C?LATCH|LAR|LAS|LNAN|CG|AODFF|RDFF|RSDFF)", cell):
+                # Borda em outro formato também é recusada, para não passar sem conversão.
+                if EDGE_PORT.search(line) and not SEQUENTIAL.match(cell or ""):
                     sys.exit(f"{source}:{number}: arco com borda sem modelo condicional em {cell}")
                 if pending:
                     sys.exit(f"{source}:{number}: par de bordas incompleto em {cell}")
