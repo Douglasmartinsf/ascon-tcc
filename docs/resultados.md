@@ -1,6 +1,6 @@
 # Evidências experimentais do TCC
 
-A bibliografia identifica a [linha de base de Ascon-128 v1.2](https://github.com/Douglasmartinsf/ascon-tcc/tree/cfa4edd144b43e6d9873cd025a9b5066068676c6/baselines/ascon-core-v1) e a [revisão experimental de dezembro de 2026](https://github.com/Douglasmartinsf/ascon-tcc/tree/b6be2880de2fe3bd9edff7497f5bf62af68b05c6). As notas por etapa registram como o inicializador e o datapath passaram a usar instâncias distintas de permutação.
+A bibliografia identifica a [linha de base de Ascon-128 v1.2](https://github.com/Douglasmartinsf/ascon-tcc/tree/cfa4edd144b43e6d9873cd025a9b5066068676c6/baselines/ascon-core-v1) e a versão `v1.1.0` deste repositório, com os resultados da monografia. A [revisão `b6be288`](https://github.com/Douglasmartinsf/ascon-tcc/tree/b6be2880de2fe3bd9edff7497f5bf62af68b05c6) e a `v1.0.0` preservam os resultados anteriores à [correção da carga de saída e do SDF](../results/synthesis/etapa-ppa.md#revisão-de-dezembro-de-2026). As notas por etapa registram como o inicializador e o datapath passaram a usar instâncias distintas de permutação.
 
 ## Onde conferir as tabelas
 
@@ -22,7 +22,7 @@ A bibliografia identifica a [linha de base de Ascon-128 v1.2](https://github.com
 
 Os números de área representam células mapeadas. O fluxo usa modelos estatísticos de fio, sem extração de parasitas de um layout final. A energia por operação considera a potência estimada durante a janela ativa. O comportamento com intervalos ociosos depende do sistema que usa o núcleo.
 
-Folga não negativa na análise estática não garante aprovação da simulação com atrasos. Nos [ensaios A1 e A2](../results/revisao-caps-5-6/RESUMO.md), ambos os núcleos passaram a 100 ns. A 20 ns, apenas AEAD128 passou no ensaio A1. A ausência de atividade SAIF aprovada impede estimar a energia desses pontos e não equivale a consumo zero. O compartilhamento de permutação (A10) permanece uma proposta sem medição.
+Folga não negativa na análise estática não garante aprovação da simulação com atrasos. Nos [ensaios A1 e A2](../results/revisao-caps-5-6/RESUMO.md), com entradas aplicadas 1 ns após a subida do relógio, os dois núcleos passaram as 800 operações a 100 ns, a 20 ns e nos menores períodos testados, de 18,0 ns no v1.2 e 12,5 ns no AEAD128. Com entradas aplicadas na descida a 20 ns, o AEAD128 reprovou, pois o SDC reserva apenas 1 ns para o atraso de entrada. O compartilhamento de permutação (A10) permanece uma proposta sem medição.
 
 ## Como interpretar os hashes
 

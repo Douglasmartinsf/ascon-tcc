@@ -63,4 +63,4 @@ Modo básico: chave, nonce e tag de 128 bits; entradas alinhadas a bytes. Decrip
 
 A sequência prioriza representação, permutação e IV antes da integração da FSM. O core padronizado terá vetores próprios; os 800 vetores v1.2 permanecem exclusivos da baseline e do caminho legado.
 
-O mapeamento tecnológico e as métricas PPA usam o Design Compiler e uma biblioteca `.db` externa, porque não há bibliotecas NDM para o Fusion Compiler. Os testes de fronteira previstos abrangem mensagens vazias, parciais, múltiplas da taxa e maiores que 32 bytes.
+O mapeamento tecnológico e as métricas PPA usam o Design Compiler e uma biblioteca `.db` externa; o Fusion Compiler é usado só na elaboração. Os testes de fronteira previstos abrangem mensagens vazias, parciais, múltiplas da taxa e maiores que 32 bytes.

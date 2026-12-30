@@ -28,7 +28,7 @@ Para testar apenas as portas públicas no modo padrão, use `./sim/run_top_vcs.s
 
 ## 3. Mapeamento, equivalência e potência
 
-Configure Design Compiler, Formality e VCS. Exporte `TARGET_DB` com o caminho absoluto de `saed32hvt_ss0p75v125c.db` e `CELL_VERILOG` com o arquivo de modelos correspondente. Esses arquivos são externos. Confira o hash da biblioteca e as versões no [relatório de síntese](../results/synthesis/etapa-ppa.md).
+Configure Design Compiler, Formality e VCS. Exporte `TARGET_DB` com o caminho absoluto de `saed32hvt_ss0p75v125c.db` e `CELL_VERILOG` com o arquivo de modelos correspondente. Esses arquivos são externos. A simulação com atrasos converte o SDF com `sim/tools/sdf_cond.py`, chamado por `sim/run_gls_vcs.sh`. Confira o hash da biblioteca e as versões no [relatório de síntese](../results/synthesis/etapa-ppa.md).
 
 Para mapear um único topo, escolha `TOP_MODULE=ascon ./syn/run_dc.sh` ou `TOP_MODULE=ascon_aead128 ./syn/run_dc.sh`. Para o fluxo de referência dos dois topos, use um diretório novo e preserve as tabelas publicadas.
 
@@ -38,7 +38,7 @@ destino=$(mktemp -d tmp/ppa.XXXXXX)
 PPA_OUT="$destino" ./syn/run_ppa_flow.sh
 ```
 
-Consulte `runs.tsv` e `collect.cmd` na pasta criada em `syn/log/ppa.*`. A busca de período executa sínteses em paralelo. Ajuste `FMAX_JOBS` às licenças disponíveis.
+Consulte `runs.tsv` e `collect.cmd` na pasta criada em `syn/log/ppa.*`. A busca de período executa sínteses em paralelo. Ajuste `FMAX_JOBS` às licenças disponíveis. Esse valor também define os pontos testados. Para repetir a busca publicada, mantenha o padrão 4.
 
 ## 4. Regra comum de envio
 
