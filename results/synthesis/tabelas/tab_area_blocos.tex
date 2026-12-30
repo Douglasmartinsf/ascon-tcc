@@ -9,15 +9,15 @@
     \cmidrule(lr){2-4}\cmidrule(lr){5-7}
     Bloco & $\mu$m$^2$ & \% & FF & $\mu$m$^2$ & \% & FF & Razão \\
     \midrule
-    Rodada da permutação ($p_C+p_S+p_L$) & 4\,859,5 & 36,1 & 0 & 9\,698,6 & 27,8 & 0 & 2,00$\times$ \\
-    Registrador de estado da permutação e lógica local & 3\,174,5 & 23,6 & 320 & 6\,981,3 & 20,0 & 644 & 2,20$\times$ \\
-    Contador de rodadas & 62,5 & 0,5 & 4 & 120,7 & 0,3 & 8 & --- \\
-    Controle (FSM; no AEAD128, com registradores de E/S) & 254,7 & 1,9 & 6 & 8\,462,7 & 24,2 & 537 & 33,23$\times$ \\
-    Absorção, seleção e registradores do caminho de dados & 5\,118,5 & 38,0 & 192 & 4\,382,2 & 12,6 & 323 & 0,86$\times$ \\
-    Bloco de inicialização dedicado (estado e chave) & --- & --- & --- & 4\,872,4 & 14,0 & 450 & --- \\
-    Lógica local do topo & 1,3 & 0,0 & 0 & 380,2 & 1,1 & 5 & --- \\
+    Rodada da permutação ($p_C+p_S+p_L$) & 4\,859,5 & 34,5 & 0 & 9\,698,6 & 27,1 & 0 & 2,00$\times$ \\
+    Registrador de estado da permutação e lógica local & 3\,168,2 & 22,5 & 320 & 6\,973,7 & 19,5 & 644 & 2,20$\times$ \\
+    Contador de rodadas & 62,5 & 0,4 & 4 & 120,7 & 0,3 & 8 & --- \\
+    Controle (FSM; no AEAD128, com registradores de E/S) & 257,7 & 1,8 & 6 & 8\,469,6 & 23,7 & 537 & 32,87$\times$ \\
+    Absorção, seleção e registradores do caminho de dados & 5\,130,7 & 36,4 & 192 & 4\,375,9 & 12,2 & 323 & 0,85$\times$ \\
+    Bloco de inicialização dedicado (estado e chave) & --- & --- & --- & 4\,870,7 & 13,6 & 450 & --- \\
+    Lógica local do topo & 602,1 & 4,3 & 0 & 1\,266,9 & 3,5 & 5 & 2,10$\times$ \\
     \midrule
-    Total & 13\,470,9 & 100,0 & 522 & 34\,898,3 & 100,0 & 1\,967 & 2,59$\times$ \\
+    Total & 14\,080,6 & 100,0 & 522 & 35\,776,1 & 100,0 & 1\,967 & 2,54$\times$ \\
     \bottomrule
   \end{tabular}
   % \fonte{Elaborado pelo autor.}  % descomente se a classe (mdt-ufsm/abnTeX2) definir \fonte; não foi possível confirmar

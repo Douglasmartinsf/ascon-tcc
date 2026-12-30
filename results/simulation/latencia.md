@@ -110,8 +110,8 @@ item seguinte.
   latência fixa da FSM para apresentar o AD em `end_da`; um produtor que
   só observe as portas e espere `end_associate_o` perde um ciclo por bloco
   de AD após o primeiro, como no testbench original.
-- A GLS de referência do legado (`gls.7MmNB2`) usa a regra comum de envio
-  e registra 63,06 períodos por operação nas janelas SAIF. Os 64,69 períodos
+- A GLS de referência do legado (`gls.sPxF6G`) usa a regra comum de envio
+  e registra 63,07 períodos por operação nas janelas SAIF. Os 64,69 períodos
   correspondem à execução anterior, com espera por `end_associate_o`.
   A [comparação de PPA](../synthesis/ppa-regra-comum.md) registra as execuções
   para ambos os núcleos.
@@ -127,7 +127,9 @@ fixada em `sim/reference/ascon-c.rev`.
   `latency.csv`, `latency_grid.csv`, `latency_summary.txt` e os logs. A
   execução anterior, sem o modo de regra comum, é `sim/work/latency.NC23Il/`
   (fluxo `syn/log/ppa.JQFXwx`); `latency_v12.txt`, `latency_aead128.txt` e
-  `latency_grid.csv` são idênticos nas duas.
+  `latency_grid.csv` são idênticos nas duas. A repetição de dezembro de 2026
+  (`sim/work/latency.9btQwj/`) gerou `latency.csv` e `latency_grid.csv`
+  idênticos.
 
 | Arquivo | SHA-256 |
 |---|---|

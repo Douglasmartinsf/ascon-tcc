@@ -8,36 +8,36 @@
     Bloco & Total ($\mu$m$^2$) & \% & Comb. ($\mu$m$^2$) & Seq. ($\mu$m$^2$) & FF \\
     \midrule
     \multicolumn{6}{l}{\textbf{Ascon-128 v1.2}} \\
-    Controle: FSM (\texttt{U0}) & 254,7 & 1,9 & 212,0 & 42,7 & 6 \\
-    Contador de rodadas (\texttt{U2}) & 62,5 & 0,5 & 34,1 & 28,5 & 4 \\
-    Rodada: $p_C$ (\texttt{Pc}) & 679,3 & 5,0 & 679,3 & 0,0 & 0 \\
-    Rodada: $p_S$ (\texttt{Ps}) & 2\,635,0 & 19,6 & 2\,635,0 & 0,0 & 0 \\
-    Rodada: $p_L$ (\texttt{Pl}) & 1\,545,2 & 11,5 & 1\,545,2 & 0,0 & 0 \\
-    Registrador de estado (320\,b) & 3\,174,5 & 23,6 & 897,4 & 2\,277,1 & 320 \\
-    Multiplexador de estado & 832,6 & 6,2 & 832,6 & 0,0 & 0 \\
-    XOR na entrada da permutação & 1\,303,0 & 9,7 & 1\,303,0 & 0,0 & 0 \\
-    XOR na saída da permutação & 1\,089,5 & 8,1 & 1\,089,5 & 0,0 & 0 \\
-    Registrador de texto cifrado (64\,b) & 629,5 & 4,7 & 174,1 & 455,4 & 64 \\
-    Registrador de tag (128\,b) & 1\,263,9 & 9,4 & 353,0 & 910,9 & 128 \\
-    Lógica local do topo & 1,3 & 0,0 & 1,3 & 0,0 & 0 \\
-    \textit{Total} & 13\,470,9 & 100,0 & 9\,756,3 & 3\,714,6 & 522 \\
+    Controle: FSM (\texttt{U0}) & 257,7 & 1,8 & 215,0 & 42,7 & 6 \\
+    Contador de rodadas (\texttt{U2}) & 62,5 & 0,4 & 34,1 & 28,5 & 4 \\
+    Rodada: $p_C$ (\texttt{Pc}) & 679,3 & 4,8 & 679,3 & 0,0 & 0 \\
+    Rodada: $p_S$ (\texttt{Ps}) & 2\,635,0 & 18,7 & 2\,635,0 & 0,0 & 0 \\
+    Rodada: $p_L$ (\texttt{Pl}) & 1\,545,2 & 11,0 & 1\,545,2 & 0,0 & 0 \\
+    Registrador de estado (320\,b) & 3\,168,2 & 22,5 & 891,0 & 2\,277,1 & 320 \\
+    Multiplexador de estado & 846,8 & 6,0 & 846,8 & 0,0 & 0 \\
+    XOR na entrada da permutação & 1\,303,0 & 9,3 & 1\,303,0 & 0,0 & 0 \\
+    XOR na saída da permutação & 1\,087,5 & 7,7 & 1\,087,5 & 0,0 & 0 \\
+    Registrador de texto cifrado (64\,b) & 629,5 & 4,5 & 174,1 & 455,4 & 64 \\
+    Registrador de tag (128\,b) & 1\,263,9 & 9,0 & 353,0 & 910,9 & 128 \\
+    Lógica local do topo & 602,1 & 4,3 & 602,1 & 0,0 & 0 \\
+    \textit{Total} & 14\,080,6 & 100,0 & 10\,366,0 & 3\,714,6 & 522 \\
     \midrule
     \multicolumn{6}{l}{\textbf{Ascon-AEAD128}} \\
-    Topo: configuração e truncamento da tag & 380,2 & 1,1 & 344,6 & 35,6 & 5 \\
-    Controlador: FSM e registradores de dado, chave, texto cifrado e tag & 8\,462,7 & 24,2 & 4\,641,4 & 3\,821,3 & 537 \\
-    \textit{Datapath}: estado (320\,b), absorção e seleção & 4\,382,2 & 12,6 & 2\,083,7 & 2\,298,5 & 323 \\
-    \textit{Datapath}/permutação: registrador e lógica local & 3\,516,6 & 10,1 & 1\,225,2 & 2\,291,4 & 322 \\
+    Topo: configuração e truncamento da tag & 1\,266,9 & 3,5 & 1\,231,3 & 35,6 & 5 \\
+    Controlador: FSM e registradores de dado, chave, texto cifrado e tag & 8\,469,6 & 23,7 & 4\,648,3 & 3\,821,3 & 537 \\
+    \textit{Datapath}: estado (320\,b), absorção e seleção & 4\,375,9 & 12,2 & 2\,077,4 & 2\,298,5 & 323 \\
+    \textit{Datapath}/permutação: registrador e lógica local & 3\,518,1 & 9,8 & 1\,226,8 & 2\,291,4 & 322 \\
     \textit{Datapath}/permutação: contador de rodadas & 63,5 & 0,2 & 35,1 & 28,5 & 4 \\
     \textit{Datapath}/permutação: $p_C$ & 669,2 & 1,9 & 669,2 & 0,0 & 0 \\
-    \textit{Datapath}/permutação: $p_S$ & 2\,635,0 & 7,6 & 2\,635,0 & 0,0 & 0 \\
-    \textit{Datapath}/permutação: $p_L$ & 1\,545,2 & 4,4 & 1\,545,2 & 0,0 & 0 \\
-    Inicialização: estado (320\,b) e chave (128\,b) & 4\,872,4 & 14,0 & 1\,670,2 & 3\,202,2 & 450 \\
-    Inicialização/permutação: registrador e lógica local & 3\,464,7 & 9,9 & 1\,173,4 & 2\,291,4 & 322 \\
+    \textit{Datapath}/permutação: $p_S$ & 2\,635,0 & 7,4 & 2\,635,0 & 0,0 & 0 \\
+    \textit{Datapath}/permutação: $p_L$ & 1\,545,2 & 4,3 & 1\,545,2 & 0,0 & 0 \\
+    Inicialização: estado (320\,b) e chave (128\,b) & 4\,870,7 & 13,6 & 1\,668,5 & 3\,202,2 & 450 \\
+    Inicialização/permutação: registrador e lógica local & 3\,455,6 & 9,7 & 1\,164,2 & 2\,291,4 & 322 \\
     Inicialização/permutação: contador de rodadas & 57,2 & 0,2 & 28,7 & 28,5 & 4 \\
     Inicialização/permutação: $p_C$ & 669,2 & 1,9 & 669,2 & 0,0 & 0 \\
-    Inicialização/permutação: $p_S$ & 2\,635,0 & 7,6 & 2\,635,0 & 0,0 & 0 \\
-    Inicialização/permutação: $p_L$ & 1\,545,2 & 4,4 & 1\,545,2 & 0,0 & 0 \\
-    \textit{Total} & 34\,898,3 & 100,0 & 20\,901,1 & 13\,997,2 & 1\,967 \\
+    Inicialização/permutação: $p_S$ & 2\,635,0 & 7,4 & 2\,635,0 & 0,0 & 0 \\
+    Inicialização/permutação: $p_L$ & 1\,545,2 & 4,3 & 1\,545,2 & 0,0 & 0 \\
+    \textit{Total} & 35\,776,1 & 100,0 & 21\,778,9 & 13\,997,2 & 1\,967 \\
     \bottomrule
   \end{tabular}
   % \fonte{Elaborado pelo autor.}  % descomente se a classe (mdt-ufsm/abnTeX2) definir \fonte; não foi possível confirmar

@@ -1,0 +1,14 @@
+period_ns,wns_ns,cell_area,result,dc_run
+12.1,-5.88517,18924.83296,violated,ascon.dc.EgjLJ4
+16.0,-1.9037,18402.56704,violated,ascon.dc.beKWl1
+16.5,-1.03431,18352.754816,violated,ascon.dc.6gRbxl
+17.0,-0.731402,18811.993024,violated,ascon.dc.q8GdCD
+17.5,-0.453903,18474.99808,violated,ascon.dc.YE8vsR
+17.6,-0.1626,18116.909184,violated,ascon.dc.K4eSlQ
+17.7,-0.100189,17968.743232,violated,ascon.dc.SzUd2Z
+17.8,-0.234114,18008.897984,violated,ascon.dc.0aDZpC
+17.9,-0.166733,17599.472,violated,ascon.dc.G4aM8e
+18.0,6.29425e-05,17719.427968,met,ascon.dc.k41JbQ
+18.5,1.71661e-05,16257.59168,met,ascon.dc.PrNb7p
+19.0,0.000589371,14943.6672,met,ascon.dc.2NFSSg
+19.5,0.000123978,14848.109056,met,ascon.dc.Me86Y5

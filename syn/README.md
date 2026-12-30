@@ -15,7 +15,7 @@ O diretório de logs contém `fusion.log`, `check_design.rpt`, `check_timing.rpt
 
 ## Restrições
 
-`script/ascon.sdc` define clock de 100 ns, incerteza de 0,25 ns, latência de 0,35 ns, entrada de 1 ns, saída de 2,958 ns e carga de 0,045 na unidade da biblioteca. Slews de subida: 0,146/0,264 ns; descida: 0,164/0,252 ns. Clock e reset são redes ideais; reset tem caminho falso.
+`script/ascon.sdc` define clock de 100 ns, incerteza de 0,25 ns, latência de 0,35 ns, entrada de 1 ns, saída de 2,958 ns e carga de 45 fF, equivalente aos 0,045 pF do SDC original. Slews de subida: 0,146/0,264 ns; descida: 0,164/0,252 ns. Clock e reset são redes ideais; reset tem caminho falso.
 
 ## Mapeamento com Design Compiler
 
@@ -42,4 +42,4 @@ TOP_MODULE=ascon_aead128 GLS_RUN=gls.<id> ./syn/run_power.sh
 
 ## Estado do desenvolvimento
 
-A elaboração e as checagens FC dos dois topos continuam aprovadas com o SDC parametrizado. O mapeamento usa a SAED32 HVT `saed32hvt_ss0p75v125c`. A 100 ns, o `ascon` ocupa 13.470,9 µm² e o `ascon_aead128`, 34.898,3 µm², ambos com folga positiva e equivalência formal aprovada. Os melhores períodos amostrados com WNS ≥ 0 são 17,9 e 12,2 ns. A coleta da regra comum usa `PPA_COMMON_RULE=1 ./syn/run_collect_ppa.sh`. Os resultados de referência e as ocorrências nas novas execuções estão no [relatório PPA](../results/synthesis/etapa-ppa.md) e nos [ensaios complementares](../results/revisao-caps-5-6/RESUMO.md).
+A elaboração e as checagens FC dos dois topos continuam aprovadas com o SDC parametrizado. O mapeamento usa a SAED32 HVT `saed32hvt_ss0p75v125c`. A 100 ns, o `ascon` ocupa 14.080,6 µm² e o `ascon_aead128`, 35.776,1 µm², ambos com folga positiva e equivalência formal aprovada. Os melhores períodos amostrados com WNS ≥ 0 são 18,0 e 12,5 ns, e as duas netlists passam 800/800 na simulação com SDF. A coleta da regra comum usa `PPA_COMMON_RULE=1 ./syn/run_collect_ppa.sh`. Os resultados de referência e as ocorrências nas novas execuções estão no [relatório PPA](../results/synthesis/etapa-ppa.md) e nos [ensaios complementares](../results/revisao-caps-5-6/RESUMO.md).
